@@ -116,11 +116,6 @@
                 <span id="result-status-label" class="status-label"></span>
                 <button class="btn" id="btn-toggle-result" style="width: 100%;"></button>
             </div>
-            <div class="status-box">
-                <div style="font-size: 0.85em; color: #666;">打ち上げ回答</div>
-                <span id="rsvp-status-label" class="status-label"></span>
-                <button class="btn" id="btn-toggle-rsvp" style="width: 100%;"></button>
-            </div>
         </div>
 
         <div id="entries-container">
@@ -255,7 +250,6 @@
 
             document.getElementById('btn-toggle-entry').onclick = () => confirmToggle('entry');
             document.getElementById('btn-toggle-result').onclick = () => confirmToggle('result');
-            document.getElementById('btn-toggle-rsvp').onclick = () => confirmToggle('rsvp');
             
             document.getElementById('btn-archive-live').onclick = () => {
                 if (currentLiveState.isActive) {
@@ -360,7 +354,7 @@
                 } else {
                     const liveData = {
                         name: name, eventDate: dateStr, location: location, deadline: deadline, conditions: conditions,
-                        isActive: true, isEntryOpen: true, isResultOpen: false, isRsvpOpen: false, createdAt: serverTimestamp() 
+                        isActive: true, isEntryOpen: true, isResultOpen: false, createdAt: serverTimestamp() 
                     };
                     const docRef = await addDoc(collection(db, "lives"), liveData);
 
@@ -467,8 +461,7 @@
                 currentLiveState = {
                     isActive: data.isActive !== undefined ? data.isActive : true,
                     isEntryOpen: data.isEntryOpen !== undefined ? data.isEntryOpen : (data.phase === 'entry'),
-                    isResultOpen: data.isResultOpen !== undefined ? data.isResultOpen : false,
-                    isRsvpOpen: data.isRsvpOpen !== undefined ? data.isRsvpOpen : (data.phase === 'rsvp')
+                    isResultOpen: data.isResultOpen !== undefined ? data.isResultOpen : false
                 };
                 updateStatusAreaUI();
             }
@@ -508,16 +501,6 @@
                 reslbl.textContent = "🔴 非公開"; reslbl.className = "status-label status-closed";
                 resbtn.textContent = "部員へ公開する"; resbtn.className = "btn btn-success";
             }
-
-            const rlbl = document.getElementById('rsvp-status-label');
-            const rbtn = document.getElementById('btn-toggle-rsvp');
-            if (currentLiveState.isRsvpOpen) {
-                rlbl.textContent = "🟢 受付中"; rlbl.className = "status-label status-active";
-                rbtn.textContent = "受付を終了する"; rbtn.className = "btn btn-danger";
-            } else {
-                rlbl.textContent = "🔴 停止中"; rlbl.className = "status-label status-closed";
-                rbtn.textContent = "受付を開始する"; rbtn.className = "btn btn-success";
-            }
         }
 
         function confirmToggle(type) {
@@ -528,16 +511,11 @@
                 title = isCurrentlyOpen ? 'エントリー募集終了' : 'エントリー募集再開';
                 msg = isCurrentlyOpen ? 'エントリー受付を締め切ります。<br>お知らせが非表示になります。' : 'エントリー受付を再開します。';
                 btnText = isCurrentlyOpen ? '募集を終了する' : '募集を再開する';
-            } else if (type === 'result') {
+            } else {
                 isCurrentlyOpen = currentLiveState.isResultOpen;
                 title = isCurrentlyOpen ? '結果の非公開化' : '審査結果の公開';
                 msg = isCurrentlyOpen ? '一律で「保留中」の表示に戻します。' : '現在の審査結果（承認・却下）を部員の画面に公開します。';
                 btnText = isCurrentlyOpen ? '非公開に戻す' : '部員へ公開する';
-            } else {
-                isCurrentlyOpen = currentLiveState.isRsvpOpen;
-                title = isCurrentlyOpen ? '打ち上げ受付終了' : '打ち上げ受付開始';
-                msg = isCurrentlyOpen ? '打ち上げの参加回答の受付を締め切ります。' : '現在の「承認済み」メンバー全員を対象に、打ち上げ参加回答の受付を開始します。';
-                btnText = isCurrentlyOpen ? '受付を終了する' : '受付を開始する';
             }
 
             const action = `${type}_${isCurrentlyOpen ? 'close' : 'open'}`;
@@ -550,7 +528,7 @@
             const targetMembersSet = new Set();
             entriesData.forEach(entry => {
                 if (entry.status === 'approved') {
-                    entry.performerIds.forEach(id => targetMembersSet.add(id));
+                    (entry.performerIds || []).forEach(id => targetMembersSet.add(id));
                 }
             });
             await updateDoc(doc(db, "lives", currentLiveId), { targetUserIds: Array.from(targetMembersSet) });
@@ -582,7 +560,6 @@
                     const card = document.createElement('div');
                     card.className = `entry-card ${cardClass}`;
 
-                    // ▼▼▼ 修正：予定時間・曲数を追加 ▼▼▼
                     let equipmentHtml = `
                         <div class="equipment-info">
                             <strong>⏱️ 予定時間:</strong> ${entry.playTime ? entry.playTime + ' 分' : '未設定'} 
@@ -592,7 +569,6 @@
                             <strong>📝 備考:</strong> ${entry.entryNotes ? entry.entryNotes.replace(/\n/g, '<br>') : 'なし'}
                         </div>
                     `;
-                    // ▲▲▲ 修正ここまで ▲▲▲
 
                     let memberHtml = "";
                     
@@ -844,7 +820,8 @@
                     await updateDoc(doc(db, "lives", currentLiveId, "entries", targetEntryId), { status: newStatus });
                     
                     await loadEntries(); 
-                    if (currentLiveState.isRsvpOpen) { await updateTargetUserIds(); }
+                    // 出演料集金管理などでも参照するため、審査変更のたびに最新化
+                    await updateTargetUserIds();
 
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                     successMsg.textContent = "状態を更新しました。"; successMsg.style.display = 'block';
@@ -871,14 +848,13 @@
                     
                     await handleLiveChange({ target: { value: currentLiveId } });
                 }
-                else if (action.startsWith('entry_') || action.startsWith('rsvp_') || action.startsWith('result_')) {
+                else if (action.startsWith('entry_') || action.startsWith('result_')) {
                     const [type, state] = action.split('_'); 
                     const isNowOpen = (state === 'open');
                     const updateObj = {};
                     
                     if (type === 'entry') { updateObj.isEntryOpen = isNowOpen; } 
-                    else if (type === 'result') { updateObj.isResultOpen = isNowOpen; } 
-                    else { updateObj.isRsvpOpen = isNowOpen; }
+                    else { updateObj.isResultOpen = isNowOpen; }
 
                     await updateDoc(doc(db, "lives", currentLiveId), updateObj);
                     
@@ -893,13 +869,10 @@
                             });
                             await Promise.all(annPromises);
                         }
-                    } else if (type === 'rsvp' && isNowOpen) {
-                        await updateTargetUserIds();
                     }
                     
                     if (type === 'entry') currentLiveState.isEntryOpen = isNowOpen;
-                    else if (type === 'result') currentLiveState.isResultOpen = isNowOpen;
-                    else currentLiveState.isRsvpOpen = isNowOpen;
+                    else currentLiveState.isResultOpen = isNowOpen;
                     
                     updateStatusAreaUI();
                     
@@ -907,8 +880,7 @@
                     const liveName = liveDoc.exists() ? liveDoc.data().name : "不明なライブ";
                     let stateLabel = "";
                     if (type === 'entry') stateLabel = isNowOpen ? '募集を再開' : '募集を終了';
-                    else if (type === 'result') stateLabel = isNowOpen ? '審査結果を公開' : '審査結果を非公開化';
-                    else stateLabel = isNowOpen ? '打ち上げ受付を開始' : '打ち上げ受付を終了';
+                    else stateLabel = isNowOpen ? '審査結果を公開' : '審査結果を非公開化';
 
                     await addDoc(collection(db, "logs"), {
                         timestamp: new Date().toISOString(),
