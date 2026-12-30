@@ -49,7 +49,7 @@
         /* ヘッダー・メニューのCSSは Component.js に移動したため削除済 */
         /* --------------------------------- */
 
-        /* ▼ 未回答アラート用 ▼ */
+        /* ▼ アラート用（シート未提出アラート等で使用） ▼ */
         .rsvp-alert {
             background: #fff5f5; border: 2px solid #d0021b; border-left: 8px solid #d0021b; border-radius: 8px;
             padding: 15px 20px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;
@@ -136,8 +136,7 @@
 
     <!-- ヘッダーとメニューのHTML部分は Component.js で生成するため削除しました -->
 
-    <div id="rsvp-alert-container" style="display: none;"></div>
-    <!-- ▼ 追加：シート未提出アラート用コンテナ ▼ -->
+    <!-- ▼ シート未提出アラート用コンテナ ▼ -->
     <div id="sheet-alert-container" style="display: none;"></div>
 
     <div class="announcements">
@@ -250,7 +249,6 @@
             if (user) {
                 currentUserId = user.email.split('@')[0];
                 await loadMyBands();
-                checkUnansweredRsvps();
                 checkUnsubmittedSheets(); 
             }
         });
@@ -265,47 +263,6 @@
                 });
             } catch (error) {
                 console.error("所属バンド情報の取得エラー:", error);
-            }
-        }
-
-        async function checkUnansweredRsvps() {
-            try {
-                const livesQ = query(collection(db, "lives"), where("targetUserIds", "array-contains", currentUserId));
-                const livesSnap = await getDocs(livesQ);
-                
-                const activeRsvpLives = [];
-                livesSnap.forEach(d => {
-                    const data = d.data();
-                    if (data.isRsvpOpen === true || data.phase === 'rsvp') {
-                        activeRsvpLives.push({ id: d.id, name: data.name });
-                    }
-                });
-
-                if (activeRsvpLives.length === 0) return;
-
-                const rsvpsQ = query(collection(db, "rsvps"), where("userId", "==", currentUserId));
-                const rsvpsSnap = await getDocs(rsvpsQ);
-                const answeredLiveIds = [];
-                rsvpsSnap.forEach(d => { answeredLiveIds.push(d.data().liveId); });
-
-                const unansweredLives = activeRsvpLives.filter(live => !answeredLiveIds.includes(live.id));
-
-                if (unansweredLives.length > 0) {
-                    const container = document.getElementById('rsvp-alert-container');
-                    container.innerHTML = '';
-                    unansweredLives.forEach(live => {
-                        const alertDiv = document.createElement('div');
-                        alertDiv.className = 'rsvp-alert';
-                        alertDiv.innerHTML = `
-                            <div class="rsvp-alert-text">⚠️ 「${live.name}」の打ち上げ参加回答をお願いします！</div>
-                            <a href="rsvp.html" class="btn-rsvp-link">今すぐ回答する</a>
-                        `;
-                        container.appendChild(alertDiv);
-                    });
-                    container.style.display = 'block';
-                }
-            } catch (error) {
-                console.error("未回答アラートチェックエラー:", error);
             }
         }
 
