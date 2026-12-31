@@ -710,6 +710,17 @@
             let csvContent = "";
             
             if (type === 'band') {
+                // ▼ 追加：各バンド内で一番若い学籍番号を基準に、バンドの行自体を若い順でソート ▼
+                const getMinId = (entry) => {
+                    const performers = entry.performers || [];
+                    if (performers.length === 0) return '';
+                    const ids = performers.map(p => String(p.id || '')).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+                    return ids[0];
+                };
+
+                targetEntries.sort((a, b) => {
+                    return getMinId(a).localeCompare(getMinId(b), undefined, { numeric: true });
+                });
                 let maxMembers = 0;
                 targetEntries.forEach(entry => {
                     if (entry.performers && entry.performers.length > maxMembers) {
