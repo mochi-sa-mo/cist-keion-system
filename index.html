@@ -32,6 +32,9 @@
             --bg-color: #f5f7fa;
             --border-color: #ccc;
             --cancel-req-color: #9e9e9e;
+            --disabled-color: #ffebee;
+            --disabled-border: #ffcdd2;
+            --disabled-text: #c62828;
         }
         
         body.modal-open {
@@ -85,11 +88,28 @@
         .card-title { font-weight: 500; font-size: 1em; color: #333; margin: 0; line-height: 1.4; }
 
         .week-controller { display: flex; align-items: center; justify-content: center; gap: 15px; margin-bottom: 15px; min-height: 40px; }
-        .week-label { font-size: 1.2em; font-weight: bold; min-width: 100px; text-align: center; }
+        .week-controller .btn-nav { min-width: 110px; }
+        .week-label { font-size: 1.2em; font-weight: bold; width: 80px; text-align: center; }
 
         .schedule-container { background: #fff; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); overflow-x: auto; overflow-y: hidden; }
         .grid { display: grid; grid-template-columns: 60px repeat(7, minmax(0, 1fr)); gap: 1px; background-color: var(--border-color); border: 1px solid var(--border-color); width: 100%; }
-        .cell { background-color: #fff; padding: 6px; min-height: 55px; display: flex; flex-direction: column; gap: 3px; }
+        .cell { background-color: #fff; padding: 6px; min-height: 55px; display: flex; flex-direction: column; gap: 3px; transition: background-color 0.15s; box-sizing: border-box; }
+        .cell.clickable-this-week { cursor: pointer; }
+        .cell.clickable-this-week:hover { background-color: #e8f5e9 !important; }
+        .cell.clickable-next-week { cursor: pointer; }
+        .cell.clickable-next-week:hover { background-color: #eef5fc; }
+        .cell.admin-disabled {
+            background-color: var(--disabled-color) !important;
+            border: 1px solid var(--disabled-border);
+            color: var(--disabled-text);
+            cursor: not-allowed;
+            font-size: 0.8em;
+            font-weight: bold;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            word-break: break-word;
+        }
         .today-col { background-color: #fffde7 !important; }
         .header-cell, .period-cell { background-color: #eee; font-weight: bold; text-align: center; padding: 6px; display: flex; align-items: center; justify-content: center; font-size: 0.85em; }
         
@@ -110,6 +130,15 @@
         .detail-label { font-weight: bold; color: #555; margin-bottom: 2px; }
         .detail-value { background: #f9f9f9; border: 1px solid #e0e0e0; border-radius: 4px; padding: 8px; white-space: pre-wrap; word-break: break-all; }
         .modal-footer { display: flex; flex-direction: column; gap: 8px; justify-content: center; margin-top: 15px; position: sticky; bottom: 0; background: #fff; padding-top: 5px; }
+
+        /* 追加予約モーダル用フォーム */
+        .form-group { margin-bottom: 14px; text-align: left; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: bold; font-size: 0.9em; color: #444; }
+        .form-group select, .form-group textarea {
+            width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 4px;
+            box-sizing: border-box; font-family: inherit; font-size: 1em; background-color: #fff;
+        }
+        .form-group textarea { resize: vertical; height: 80px; }
 
         .btn { padding: 10px 16px; border: none; border-radius: 4px; cursor: pointer; background-color: var(--primary-color); color: white; font-weight: bold; transition: background-color 0.2s; text-align: center; }
         .btn:hover { background-color: var(--primary-hover); }
@@ -171,6 +200,36 @@
         </div>
     </div>
 
+    <!-- ▼ 追加：今週の空き枠タップ用 追加予約モーダル ▼ -->
+    <div class="modal" id="quick-reserve-modal" style="z-index: 1030;">
+        <div class="modal-content" style="border-top: 5px solid #4caf50;">
+            <h3 style="border-bottom-color: #4caf50; color: #2e7d32;">追加予約の希望</h3>
+            <p style="font-size: 0.8em; color: #666; text-align: center; margin-top: -5px; margin-bottom: 15px;">※管理者の承認後に確定されます。</p>
+
+            <div class="detail-item">
+                <div class="detail-label">対象日時</div>
+                <div class="detail-value" id="quick-slot-display" style="font-weight: bold; color: #2e7d32;"></div>
+            </div>
+
+            <div class="form-group">
+                <label for="quick-band-select">バンド名<span style="color: red; margin-left: 4px;">*</span></label>
+                <select id="quick-band-select">
+                    <option value="">バンドを選択してください</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="quick-notes">備考</label>
+                <textarea id="quick-notes" placeholder="未記入でもOK"></textarea>
+            </div>
+
+            <div class="confirm-actions">
+                <button class="btn btn-nav" id="btn-quick-cancel">キャンセル</button>
+                <button class="btn btn-success" id="btn-quick-submit">追加希望を送信</button>
+            </div>
+        </div>
+    </div>
+
     <!-- index.html専用の確認モーダル -->
     <div class="modal" id="confirm-modal" style="z-index: 1050;">
         <div class="modal-content" style="width: 320px; text-align: center; border-top: 5px solid var(--primary-color);">
@@ -192,12 +251,14 @@
 
     <script type="module">
         const role = localStorage.getItem('userRole');
+        // useruserおよび管理者はトップページのセル予約を無効にする
+        const canQuickReserve = !['useruser', 'admin', 'adminadmin', 'sysadmin'].includes(role);
         
         import { db, auth } from "./firebase.js";
         // ▼ Component.js から機能を呼び出す
         import { setupCommonModals, setupHeader } from "./Component.js";
         
-        import { collection, getDocs, doc, updateDoc, query, where } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+        import { collection, getDocs, doc, updateDoc, addDoc, query, where } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
         import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
 
         const days = ['日', '月', '火', '水', '木', '金', '土'];
@@ -206,9 +267,12 @@
         let currentWeekOffset = 0; 
         let dbReservations = [];
         let dbAnnouncements = [];
+        let dbDisabledSlots = [];
         let currentUserId = ""; 
         
         let myBandIds = [];
+        let myBands = {};
+        let quickReserveTarget = null;
 
         let pendingConfirmAction = null;
         let pendingConfirmData = null;
@@ -237,6 +301,8 @@
             document.getElementById('btn-next').onclick = () => changeWeek(1);
             
             document.getElementById('btn-close-modal').onclick = closeModal;
+            document.getElementById('btn-quick-cancel').onclick = closeQuickReserveModal;
+            document.getElementById('btn-quick-submit').onclick = submitQuickReservation;
             document.getElementById('btn-confirm-cancel').onclick = closeConfirmModal;
             document.getElementById('btn-confirm-execute').onclick = executeConfirmAction;
             document.getElementById('btn-alert-ok').onclick = closeAlertModal;
@@ -258,8 +324,10 @@
                 const q = query(collection(db, "bands"), where("memberIds", "array-contains", currentUserId));
                 const snap = await getDocs(q);
                 myBandIds = [];
+                myBands = {};
                 snap.forEach(d => {
                     myBandIds.push(d.id);
+                    myBands[d.id] = d.data().name;
                 });
             } catch (error) {
                 console.error("所属バンド情報の取得エラー:", error);
@@ -278,7 +346,7 @@
                 const entriesQ = query(collection(db, "liveEntries"), where("status", "==", "approved"));
                 const entriesSnap = await getDocs(entriesQ);
                 
-                const unsubmittedMap = {}; // { liveId: { liveName: "", announcement: null, bands: [] } }
+                const unsubmittedMap = {};
 
                 entriesSnap.forEach(doc => {
                     const data = doc.data();
@@ -343,11 +411,11 @@
             const prevBtn = document.getElementById('btn-prev');
             const nextBtn = document.getElementById('btn-next');
             if (currentWeekOffset === 0) {
-                prevBtn.style.display = 'none';
-                nextBtn.style.display = 'block';
+                prevBtn.style.visibility = 'hidden';
+                nextBtn.style.visibility = 'visible';
             } else if (currentWeekOffset === 1) {
-                prevBtn.style.display = 'block';
-                nextBtn.style.display = 'none';
+                prevBtn.style.visibility = 'visible';
+                nextBtn.style.visibility = 'hidden';
             }
         }
 
@@ -362,14 +430,24 @@
 
         async function loadData() {
             try {
-                const resSnap = await getDocs(collection(db, "reservations"));
+                const [resSnap, disabledSnap, annSnap] = await Promise.all([
+                    getDocs(collection(db, "reservations")),
+                    getDocs(collection(db, "disabledSlots")),
+                    getDocs(collection(db, "announcements"))
+                ]);
+
                 dbReservations = [];
                 resSnap.forEach((doc) => {
                     dbReservations.push({ id: doc.id, ...doc.data() });
                 });
+
+                dbDisabledSlots = [];
+                disabledSnap.forEach((doc) => {
+                    dbDisabledSlots.push(doc.data());
+                });
+
                 renderGrid();
 
-                const annSnap = await getDocs(collection(db, "announcements"));
                 dbAnnouncements = [];
                 annSnap.forEach((doc) => {
                     dbAnnouncements.push({ id: doc.id, ...doc.data() });
@@ -413,13 +491,10 @@
                         }
                     }
 
-                    // ▼ 変更：種別によって基準とする日付を切り替える ▼
                     let targetDateStr = null;
                     if (item.type === 'event') {
-                        // イベントの場合は「行われる日にち (date)」を基準にする
                         targetDateStr = item.date;
                     } else if (item.type === 'deadline' || item.type === 'sheet') {
-                        // 締め切りの場合は「非表示日時 (expire)」を基準にする
                         targetDateStr = item.expire;
                     }
 
@@ -515,17 +590,25 @@
                     const cell = document.createElement('div');
                     cell.className = 'cell';
                     
-                    if (currentWeekDates[dIndex] === todayStr) {
+                    const targetDate = currentWeekDates[dIndex];
+                    if (targetDate === todayStr) {
                         cell.classList.add('today-col');
+                    }
+
+                    const isAdminDisabled = dbDisabledSlots.some(s => s.date === targetDate && s.period === pIndex && s.blocked === true);
+                    if (isAdminDisabled) {
+                        cell.classList.add('admin-disabled');
+                        cell.textContent = '予約不可';
+                        grid.appendChild(cell);
+                        return;
                     }
                     
                     const cellReservations = dbReservations.filter(r => 
-                        r.date === currentWeekDates[dIndex] && 
+                        r.date === targetDate && 
                         r.period === pIndex && 
                         r.deleted !== true
                     );
 
-                    // ▼ 変更：申請順（古い順）にソート ▼
                     cellReservations.sort((a, b) => {
                         const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
                         const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
@@ -557,13 +640,151 @@
 
                         tag.className = `band-tag ${statusClass}`;
                         tag.textContent = res.bandName + statusText;
-                        tag.onclick = () => openDetailModal(`${res.bandName} の予約詳細`, res, 'reservation');
+                        tag.onclick = (e) => {
+                            e.stopPropagation();
+                            openDetailModal(`${res.bandName} の予約詳細`, res, 'reservation');
+                        };
                         cell.appendChild(tag);
                     });
+
+                    // ▼ セルタップ時の予約アクション（一般部員のみ） ▼
+                    if (canQuickReserve) {
+                        if (currentWeekOffset === 0) {
+                            // 今週：今日以降かつ完全な空き枠のみ、その場で追加予約モーダルを開く
+                            if (targetDate >= todayStr && cellReservations.length === 0) {
+                                cell.classList.add('clickable-this-week');
+                                cell.onclick = () => openQuickReserveModal(targetDate, dIndex, pIndex);
+                            }
+                        } else if (currentWeekOffset === 1) {
+                            // 来週：他バンドが入っていても yoyaku.html へ遷移（対象枠を選択済みに）
+                            cell.classList.add('clickable-next-week');
+                            cell.onclick = () => {
+                                window.location.href = `yoyaku.html?day=${dIndex}&period=${pIndex}`;
+                            };
+                        }
+                    }
 
                     grid.appendChild(cell);
                 });
             });
+        }
+
+        function openQuickReserveModal(targetDate, dayIndex, periodIndex) {
+            const dateParts = targetDate.split('-');
+            const m = parseInt(dateParts[1], 10);
+            const d = parseInt(dateParts[2], 10);
+            const slotStr = `${m}/${d}(${days[dayIndex]}) ${periods[periodIndex]}`;
+
+            quickReserveTarget = { date: targetDate, day: dayIndex, period: periodIndex, text: slotStr };
+            document.getElementById('quick-slot-display').textContent = slotStr;
+            document.getElementById('quick-notes').value = '';
+
+            const bandSelect = document.getElementById('quick-band-select');
+            const submitBtn = document.getElementById('btn-quick-submit');
+            bandSelect.innerHTML = '';
+
+            const bandIds = Object.keys(myBands);
+            if (bandIds.length === 0) {
+                bandSelect.innerHTML = '<option value="">所属しているバンドがありません</option>';
+                bandSelect.disabled = true;
+                submitBtn.disabled = true;
+            } else {
+                bandSelect.disabled = false;
+                submitBtn.disabled = false;
+                if (bandIds.length > 1) {
+                    bandSelect.innerHTML = '<option value="">バンドを選択してください</option>';
+                }
+                bandIds.forEach(id => {
+                    const opt = document.createElement('option');
+                    opt.value = id;
+                    opt.textContent = myBands[id];
+                    bandSelect.appendChild(opt);
+                });
+            }
+
+            submitBtn.textContent = '追加希望を送信';
+            document.getElementById('quick-reserve-modal').style.display = 'flex';
+            document.body.classList.add('modal-open');
+        }
+
+        function closeQuickReserveModal() {
+            document.getElementById('quick-reserve-modal').style.display = 'none';
+            quickReserveTarget = null;
+            if (
+                document.getElementById('detail-modal').style.display !== 'flex' &&
+                document.getElementById('confirm-modal').style.display !== 'flex' &&
+                document.getElementById('alert-modal').style.display !== 'flex'
+            ) {
+                document.body.classList.remove('modal-open');
+            }
+        }
+
+        async function submitQuickReservation() {
+            if (!quickReserveTarget) return;
+
+            const bandId = document.getElementById('quick-band-select').value;
+            const notes = document.getElementById('quick-notes').value.trim();
+
+            if (!bandId) {
+                alert('バンドを選択してください。');
+                return;
+            }
+
+            const bandName = myBands[bandId];
+            const isDuplicate = dbReservations.some(r =>
+                r.date === quickReserveTarget.date &&
+                r.period === quickReserveTarget.period &&
+                r.bandId === bandId &&
+                r.cancelRequested === false &&
+                r.rejected !== true &&
+                r.deleted !== true
+            );
+            if (isDuplicate) {
+                alert(`既に「${bandName}」で ${quickReserveTarget.text} の申請が行われています。`);
+                return;
+            }
+
+            const submitBtn = document.getElementById('btn-quick-submit');
+            submitBtn.disabled = true;
+            submitBtn.textContent = '送信中...';
+
+            try {
+                await addDoc(collection(db, "reservations"), {
+                    date: quickReserveTarget.date,
+                    day: quickReserveTarget.day,
+                    period: quickReserveTarget.period,
+                    bandId: bandId,
+                    bandName: bandName,
+                    userId: currentUserId,
+                    notes: notes,
+                    confirmed: false,
+                    cancelRequested: false,
+                    isAdditional: true,
+                    rejected: false,
+                    deleted: false,
+                    createdAt: new Date().toISOString()
+                });
+
+                await addDoc(collection(db, "logs"), {
+                    timestamp: new Date().toISOString(),
+                    category: "reservation",
+                    opType: "create",
+                    bandName: bandName,
+                    userId: currentUserId,
+                    slot: quickReserveTarget.text,
+                    detail: `【追加予約】 ${currentUserId} が空き枠へ追加希望を送信しました`
+                });
+
+                const slotText = quickReserveTarget.text;
+                closeQuickReserveModal();
+                await loadData();
+                customAlert(`【送信完了】<br>${bandName} の追加予約希望（${slotText}）を送信しました。<br>管理者の承認をお待ちください。`);
+            } catch (error) {
+                console.error("追加予約送信エラー:", error);
+                alert("データベースへの送信に失敗しました。ネットワーク状態を確認してください。");
+                submitBtn.disabled = false;
+                submitBtn.textContent = '追加希望を送信';
+            }
         }
 
         function openDetailModal(title, data, type) {
@@ -681,7 +902,11 @@
 
         function closeModal() {
             document.getElementById('detail-modal').style.display = 'none';
-            if(document.getElementById('confirm-modal').style.display !== 'flex' && document.getElementById('alert-modal').style.display !== 'flex') {
+            if (
+                document.getElementById('confirm-modal').style.display !== 'flex' &&
+                document.getElementById('alert-modal').style.display !== 'flex' &&
+                document.getElementById('quick-reserve-modal').style.display !== 'flex'
+            ) {
                 document.body.classList.remove('modal-open');
             }
         }
@@ -703,7 +928,10 @@
 
         function closeConfirmModal() {
             document.getElementById('confirm-modal').style.display = 'none';
-            if (document.getElementById('detail-modal').style.display !== 'flex') {
+            if (
+                document.getElementById('detail-modal').style.display !== 'flex' &&
+                document.getElementById('quick-reserve-modal').style.display !== 'flex'
+            ) {
                 document.body.classList.remove('modal-open');
             }
             pendingConfirmAction = null;
@@ -729,7 +957,11 @@
 
         function closeAlertModal() {
             document.getElementById('alert-modal').style.display = 'none';
-            if (document.getElementById('detail-modal').style.display !== 'flex' && document.getElementById('confirm-modal').style.display !== 'flex') {
+            if (
+                document.getElementById('detail-modal').style.display !== 'flex' &&
+                document.getElementById('confirm-modal').style.display !== 'flex' &&
+                document.getElementById('quick-reserve-modal').style.display !== 'flex'
+            ) {
                 document.body.classList.remove('modal-open');
             }
         }
