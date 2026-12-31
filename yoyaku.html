@@ -317,6 +317,22 @@
 
         const nextWeekDates = getNextWeekDates(); 
 
+        // ▼ 追加：トップページから渡された枠を最初から選択状態にする ▼
+        const urlParams = new URLSearchParams(window.location.search);
+        const paramDay = parseInt(urlParams.get('day'), 10);
+        const paramPeriod = parseInt(urlParams.get('period'), 10);
+        if (!isNaN(paramDay) && !isNaN(paramPeriod) && paramDay >= 0 && paramDay < 7 && paramPeriod >= 0 && paramPeriod < periods.length) {
+            const dateParts = nextWeekDates[paramDay].split('-');
+            const m = parseInt(dateParts[1], 10);
+            const d = parseInt(dateParts[2], 10);
+            selectedSlots.push({
+                day: paramDay,
+                period: paramPeriod,
+                text: `${m}/${d}(${days[paramDay]}) ${periods[paramPeriod]}`
+            });
+            updateSelectedDisplay();
+        }
+
         onAuthStateChanged(auth, async (user) => {
             if (user) {
                 currentUserId = user.email.split('@')[0];
@@ -445,6 +461,13 @@
                     if (isAdminDisabled) {
                         cell.classList.add('admin-disabled');
                         cell.textContent = '予約不可';
+
+                        // ▼ 予約不可枠がURLパラメータ等で選択状態になっていた場合は解除
+                        const selIdx = selectedSlots.findIndex(s => s.day === dIndex && s.period === pIndex);
+                        if (selIdx >= 0) {
+                            selectedSlots.splice(selIdx, 1);
+                            updateSelectedDisplay();
+                        }
                     } else {
                         const cellRes = dbConfirmedReservations.filter(r => r.date === targetDate && r.period === pIndex);
                         
