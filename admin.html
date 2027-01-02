@@ -213,44 +213,6 @@
             100% { opacity: 1; }
         }
 
-        .speech-bubble {
-            visibility: hidden;
-            opacity: 0;
-            position: absolute;
-            bottom: 100%;
-            left: 50%;
-            transform: translateX(-50%);
-            background-color: rgba(0, 0, 0, 0.85);
-            color: #fff;
-            text-align: left;
-            padding: 6px 10px;
-            border-radius: 6px;
-            white-space: pre-wrap;
-            z-index: 100;
-            width: max-content;
-            max-width: 220px;
-            font-size: 0.9em;
-            font-weight: normal;
-            pointer-events: none;
-            margin-bottom: 8px;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
-            transition: opacity 0.2s, visibility 0.2s;
-            word-break: break-all;
-        }
-        .speech-bubble::after {
-            content: "";
-            position: absolute;
-            top: 100%;
-            left: 50%;
-            margin-left: -6px;
-            border-width: 6px;
-            border-style: solid;
-            border-color: rgba(0, 0, 0, 0.85) transparent transparent transparent;
-        }
-        .admin-tag:hover .speech-bubble {
-            visibility: visible;
-            opacity: 1;
-        }
         .tag-title {
             font-weight: bold;
             display: flex; 
@@ -288,10 +250,66 @@
             justify-content: center;
             cursor: pointer;
             padding: 0;
-            transition: background-color 0.15s;
+            transition: transform 0.15s, background-color 0.15s;
         }
         .btn-tag-info:hover {
             background: rgba(255, 255, 255, 0.4);
+        }
+        /* 備考ありのときの目立つメモアイコン */
+        .btn-tag-info.has-notes {
+            width: 22px;
+            height: 20px;
+            border-radius: 4px;
+            background: #ffeb3b;
+            border: 1.5px solid #f57f17;
+            color: #333;
+            font-size: 12px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+        }
+        .btn-tag-info.has-notes:hover {
+            background: #fdd835;
+            transform: scale(1.06);
+        }
+
+        /* カード内の出演ライブ色付きバッジ */
+        .live-badges-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 3px;
+            margin-top: 2px;
+        }
+        .live-mini-badge {
+            display: inline-block;
+            color: #fff;
+            font-size: 0.72em;
+            font-weight: bold;
+            padding: 1px 5px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.85);
+            max-width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            line-height: 1.3;
+        }
+        /* 詳細モーダル内の出演ライブ色付きバッジ */
+        .live-modal-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .live-modal-badge {
+            display: inline-block;
+            color: #fff;
+            font-size: 0.85em;
+            font-weight: bold;
+            padding: 4px 10px;
+            border-radius: 999px;
+        }
+
+        .translated-name {
+            color: #0056b3;
+            font-weight: bold;
         }
 
         .tag-ops {
@@ -341,6 +359,8 @@
         .btn-danger:hover { background-color: #a00215; }
         .btn-warning { background-color: #f5a623; color: white; }
         .btn-success { background-color: #4caf50; color: white; }
+        .btn-info { background-color: #00bcd4; color: white; }
+        .btn-info:hover { background-color: #0097a7; }
         
         .btn-block-toggle {
             background: #666;
@@ -373,8 +393,8 @@
         .capture-mode .btn-col-block, 
         .capture-mode .tag-ops, 
         .capture-mode .caption-non-capture,
-        .capture-mode .speech-bubble,
-        .capture-mode .btn-tag-info { 
+        .capture-mode .btn-tag-info,
+        .capture-mode .live-badges-row { 
             display: none !important; 
         }
 
@@ -480,7 +500,8 @@
 
         .form-group { margin-bottom: 14px; }
         .form-group label { display: block; margin-bottom: 4px; font-weight: bold; font-size: 0.9em; }
-        .form-group input { width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 1em; }
+        .form-group input, .form-group textarea { width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 1em; font-family: inherit; }
+        #dict-textarea { min-height: 300px; font-family: monospace; white-space: pre; overflow-wrap: normal; overflow-x: auto; resize: vertical; }
 
         @media (max-width: 768px) {
             body { padding: 10px; }
@@ -521,6 +542,18 @@
             <div id="band-info-body"></div>
             <div style="margin-top: 15px;">
                 <button class="btn btn-nav" id="btn-band-info-close" style="width: 100%;">閉じる</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 名簿辞書設定モーダル -->
+    <div class="modal" id="dict-modal">
+        <div class="modal-content" style="width: 500px; max-width: 95%; text-align: left;">
+            <h3 style="margin-top: 0; border-bottom: 2px solid #00bcd4; padding-bottom: 5px; color: #0097a7;">📖 ローカル名簿辞書の登録</h3>
+            <div class="form-group"><textarea id="dict-textarea" placeholder="特定のメッセージを入力すると反映される"></textarea></div>
+            <div class="confirm-actions">
+                <button class="btn btn-nav" id="btn-close-dict">キャンセル</button>
+                <button class="btn btn-info" id="btn-save-dict">辞書を保存</button>
             </div>
         </div>
     </div>
@@ -582,6 +615,7 @@
         
         import { setupCommonModals, setupHeader } from "./Component.js";
 
+        const DEFAULT_LIVE_COLOR = '#e53935'; // 既存・未設定ライブのデフォルト色（赤）
         const days = ['日', '月', '火', '水', '木', '金', '土'];
         const periods = ['1限', '2限', '昼休み', '3限', '4限', '5限', '放課後1', '放課後2'];
         
@@ -601,6 +635,7 @@
         let approvedLiveByBandId = {};
         let approvedLiveByBandName = {};
         let livesLoaded = false;
+        let nameDictionary = JSON.parse(sessionStorage.getItem('adminNameDictionary') || '{}');
 
         let currentWeekOffset = 1; 
 
@@ -626,6 +661,13 @@
             return dates;
         }
 
+        function getApprovedLivesForBand(res) {
+            if (res.bandId && approvedLiveByBandId[res.bandId]) {
+                return approvedLiveByBandId[res.bandId];
+            }
+            return approvedLiveByBandName[res.bandName] || [];
+        }
+
         async function loadActiveLiveEntries() {
             try {
                 const livesSnap = await getDocs(collection(db, "lives"));
@@ -633,7 +675,11 @@
                 livesSnap.forEach(d => {
                     const data = d.data();
                     if (data.isActive !== false) {
-                        activeLives.push({ id: d.id, name: data.name || '名称未設定' });
+                        activeLives.push({
+                            id: d.id,
+                            name: data.name || '名称未設定',
+                            color: data.color || DEFAULT_LIVE_COLOR
+                        });
                     }
                 });
 
@@ -645,25 +691,52 @@
                     const entriesSnap = await getDocs(entriesQ);
                     entriesSnap.forEach(eDoc => {
                         const eData = eDoc.data();
+                        const liveInfo = { id: live.id, name: live.name, color: live.color };
                         if (eData.bandId) {
                             if (!approvedLiveByBandId[eData.bandId]) approvedLiveByBandId[eData.bandId] = [];
-                            if (!approvedLiveByBandId[eData.bandId].includes(live.name)) {
-                                approvedLiveByBandId[eData.bandId].push(live.name);
+                            if (!approvedLiveByBandId[eData.bandId].some(l => l.id === live.id)) {
+                                approvedLiveByBandId[eData.bandId].push(liveInfo);
                             }
                         }
                         if (eData.bandName) {
                             if (!approvedLiveByBandName[eData.bandName]) approvedLiveByBandName[eData.bandName] = [];
-                            if (!approvedLiveByBandName[eData.bandName].includes(live.name)) {
-                                approvedLiveByBandName[eData.bandName].push(live.name);
+                            if (!approvedLiveByBandName[eData.bandName].some(l => l.id === live.id)) {
+                                approvedLiveByBandName[eData.bandName].push(liveInfo);
                             }
                         }
                     });
                 }));
                 livesLoaded = true;
+                renderAdminGrid();
             } catch (err) {
                 console.error("ライブ出演情報の取得エラー:", err);
                 livesLoaded = true;
             }
+        }
+
+        function saveDictionary() {
+            const text = document.getElementById('dict-textarea').value;
+            const lines = text.split('\n');
+            const newDict = {};
+            let count = 0;
+
+            lines.forEach(line => {
+                const parts = line.split(/[\t, , ]+/);
+                if (parts.length >= 2) {
+                    const id = parts[0].trim();
+                    const name = parts.slice(1).join(" ").trim();
+                    if (id.length > 0 && name.length > 0) {
+                        newDict[id] = name;
+                        count++;
+                    }
+                }
+            });
+
+            nameDictionary = newDict;
+            sessionStorage.setItem('adminNameDictionary', JSON.stringify(nameDictionary));
+            document.getElementById('dict-modal').style.display = 'none';
+            document.body.classList.remove('modal-open');
+            alert(`名簿辞書を ${count} 件保存しました。`);
         }
 
         window.onload = function() {
@@ -674,8 +747,27 @@
                 return;
             }
 
-            setupHeader('管理者パネル', 'hamburger');
+            setupHeader('管理者パネル', 'dict-hamburger');
             setupCommonModals();
+
+            const btnOpenDict = document.getElementById('btn-open-dict');
+            if (btnOpenDict) {
+                btnOpenDict.onclick = () => {
+                    let text = "";
+                    for (const [id, name] of Object.entries(nameDictionary)) {
+                        text += `${id}\t${name}\n`;
+                    }
+                    document.getElementById('dict-textarea').value = text;
+                    document.getElementById('dict-modal').style.display = 'flex';
+                    document.body.classList.add('modal-open');
+                };
+            }
+
+            document.getElementById('btn-close-dict').onclick = () => {
+                document.getElementById('dict-modal').style.display = 'none';
+                document.body.classList.remove('modal-open');
+            };
+            document.getElementById('btn-save-dict').onclick = saveDictionary;
 
             onAuthStateChanged(auth, (user) => {
                 if (user) {
@@ -853,7 +945,7 @@
         }
 
         // ▼ ⓘ詳細モーダルを開く ▼
-        function openBandInfoModal(res, dIndex, pIndex) {
+        function openBandInfoModal(res) {
             const prevWeekDates = getWeekDates(currentWeekOffset - 1);
             const prevConfirmedCount = dbReservations.filter(r =>
                 prevWeekDates.includes(r.date) &&
@@ -863,29 +955,14 @@
                 (res.bandId ? r.bandId === res.bandId : r.bandName === res.bandName)
             ).length;
 
-            const approvedLives = (res.bandId && approvedLiveByBandId[res.bandId])
-                ? approvedLiveByBandId[res.bandId]
-                : (approvedLiveByBandName[res.bandName] || []);
-
-            const liveText = !livesLoaded
-                ? '読み込み中...'
-                : (approvedLives.length > 0 ? approvedLives.join('\n') : 'なし');
-
+            const approvedLives = getApprovedLivesForBand(res);
             const prevLabel = currentWeekOffset === 1 ? '今週の確定コマ数' : '先週の確定コマ数';
-            const dateParts = (res.date || '').split('-');
-            const slotStr = dateParts.length === 3
-                ? `${parseInt(dateParts[1], 10)}/${parseInt(dateParts[2], 10)}(${days[dIndex]}) ${periods[pIndex]}`
-                : `${days[dIndex]}曜 ${periods[pIndex]}`;
 
             document.getElementById('band-info-title').textContent = `${res.bandName} の情報`;
             document.getElementById('band-info-body').innerHTML = `
                 <div class="detail-item">
-                    <div class="detail-label">対象枠</div>
-                    <div class="detail-value">${slotStr}</div>
-                </div>
-                <div class="detail-item">
                     <div class="detail-label">予約者 (学籍番号)</div>
-                    <div class="detail-value">${res.userId || '未記録'}</div>
+                    <div class="detail-value" id="info-user-val"></div>
                 </div>
                 <div class="detail-item">
                     <div class="detail-label">備考</div>
@@ -900,8 +977,39 @@
                     <div class="detail-value" id="info-live-val"></div>
                 </div>
             `;
+
+            const userValEl = document.getElementById('info-user-val');
+            if (res.userId) {
+                userValEl.textContent = res.userId;
+                if (nameDictionary[res.userId]) {
+                    const nameSpan = document.createElement('span');
+                    nameSpan.className = 'translated-name';
+                    nameSpan.textContent = ` (${nameDictionary[res.userId]})`;
+                    userValEl.appendChild(nameSpan);
+                }
+            } else {
+                userValEl.textContent = '未記録';
+            }
+
             document.getElementById('info-notes-val').textContent = (res.notes && res.notes.trim() !== '') ? res.notes : 'なし';
-            document.getElementById('info-live-val').textContent = liveText;
+
+            const liveValEl = document.getElementById('info-live-val');
+            if (!livesLoaded) {
+                liveValEl.textContent = '読み込み中...';
+            } else if (approvedLives.length === 0) {
+                liveValEl.textContent = 'なし';
+            } else {
+                const badgesWrap = document.createElement('div');
+                badgesWrap.className = 'live-modal-badges';
+                approvedLives.forEach(live => {
+                    const badge = document.createElement('span');
+                    badge.className = 'live-modal-badge';
+                    badge.style.backgroundColor = live.color || DEFAULT_LIVE_COLOR;
+                    badge.textContent = live.name;
+                    badgesWrap.appendChild(badge);
+                });
+                liveValEl.appendChild(badgesWrap);
+            }
 
             document.getElementById('band-info-modal').style.display = 'flex';
             document.body.classList.add('modal-open');
@@ -1066,14 +1174,15 @@
 
                         statusSpan.textContent = statusText;
 
+                        const hasNotes = !!(res.notes && res.notes.trim() !== '');
                         const infoBtn = document.createElement('button');
                         infoBtn.type = 'button';
-                        infoBtn.className = 'btn-tag-info';
-                        infoBtn.title = 'バンド・予約詳細を確認';
-                        infoBtn.textContent = 'i';
+                        infoBtn.className = 'btn-tag-info' + (hasNotes ? ' has-notes' : '');
+                        infoBtn.title = hasNotes ? '備考あり（タップして詳細を確認）' : 'バンド・予約詳細を確認';
+                        infoBtn.textContent = hasNotes ? '📝' : 'i';
                         infoBtn.onclick = (e) => {
                             e.stopPropagation();
-                            openBandInfoModal(res, dIndex, pIndex);
+                            openBandInfoModal(res);
                         };
                         
                         titleSpan.appendChild(nameSpan);
@@ -1081,11 +1190,20 @@
                         titleSpan.appendChild(infoBtn);
                         tag.appendChild(titleSpan);
 
-                        if (res.notes && res.notes.trim() !== "") {
-                            const bubble = document.createElement('div');
-                            bubble.className = 'speech-bubble';
-                            bubble.textContent = res.notes;
-                            tag.appendChild(bubble);
+                        // 出演予定ライブの色付きミニバッジ表示
+                        const approvedLives = getApprovedLivesForBand(res);
+                        if (approvedLives.length > 0) {
+                            const liveRow = document.createElement('div');
+                            liveRow.className = 'live-badges-row';
+                            approvedLives.forEach(live => {
+                                const badge = document.createElement('span');
+                                badge.className = 'live-mini-badge';
+                                badge.style.backgroundColor = live.color || DEFAULT_LIVE_COLOR;
+                                badge.title = live.name;
+                                badge.textContent = live.name;
+                                liveRow.appendChild(badge);
+                            });
+                            tag.appendChild(liveRow);
                         }
 
                         const ops = document.createElement('div'); ops.className = 'tag-ops';
