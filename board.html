@@ -21,6 +21,7 @@
         .container { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); max-width: 700px; margin: 0 auto 20px; }
         
         .btn { padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; transition: 0.2s; text-align: center; }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
         .btn-success { background-color: #4caf50; color: white; } .btn-success:hover { background-color: #388e3c; }
         .btn-info { background-color: #00bcd4; color: white; } .btn-info:hover { background-color: #0097a7; }
         .btn-warning { background-color: #ff9800; color: white; } .btn-warning:hover { background-color: #e68a00; }
@@ -50,7 +51,30 @@
         .status-badge { display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 0.75em; font-weight: bold; color: white; margin-bottom: 5px; }
         .bg-pending { background: #ff9800; } .bg-approved { background: #4caf50; } .bg-rejected { background: #d0021b; }
 
-        .card-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px; }
+        /* いいねエリア */
+        .post-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+        .like-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .btn-like {
+            display: inline-flex; align-items: center; gap: 5px;
+            padding: 6px 14px; border-radius: 999px;
+            border: 1.5px solid #ddd; background: #fff; color: #555;
+            font-weight: bold; font-size: 0.9em; cursor: pointer; transition: all 0.15s;
+        }
+        .btn-like:hover { background: #fff0f3; border-color: #f48fb1; color: #e91e63; }
+        .btn-like.liked { background: #fce4ec; border-color: #e91e63; color: #c2185b; }
+        .btn-like-users {
+            padding: 5px 10px; border-radius: 4px; border: 1px solid #ccc;
+            background: #f5f5f5; color: #555; font-size: 0.8em; font-weight: bold;
+            cursor: pointer; transition: background-color 0.15s;
+        }
+        .btn-like-users:hover { background: #e8e8e8; color: #333; }
+
+        .card-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+        .card-edit-btns { display: flex; gap: 8px; margin-left: auto; }
+
+        .like-user-list { list-style: none; padding: 0; margin: 10px 0 0; max-height: 260px; overflow-y: auto; border: 1px solid #e0e0e0; border-radius: 6px; }
+        .like-user-list li { padding: 8px 12px; border-bottom: 1px solid #eee; font-weight: bold; color: #333; font-size: 0.95em; }
+        .like-user-list li:last-child { border-bottom: none; }
 
         /* フォームのスタイル */
         .form-group { margin-bottom: 15px; }
@@ -128,6 +152,19 @@
         </div>
     </div>
 
+    <!-- いいねした人一覧モーダル（投稿者本人用） -->
+    <div id="like-users-modal" class="modal-overlay">
+        <div class="modal-content" style="max-width: 380px; border-top: 5px solid #e91e63;">
+            <h3 style="margin-top: 0; border-bottom: 2px solid #e91e63; padding-bottom: 5px; color: #c2185b;">❤️ いいねした人</h3>
+            <div id="like-users-post-title" style="font-weight: bold; font-size: 0.95em; color: #333; margin-bottom: 6px;"></div>
+            <div id="like-users-count" style="font-size: 0.85em; color: #666;"></div>
+            <div id="like-users-body"></div>
+            <div class="modal-actions" style="margin-top: 15px;">
+                <button type="button" class="btn btn-cancel" id="btn-close-like-users">閉じる</button>
+            </div>
+        </div>
+    </div>
+
     <!-- 削除確認モーダル -->
     <div id="delete-modal" class="modal-overlay">
         <div class="modal-content" style="max-width: 350px; text-align: center; border-top: 5px solid #d0021b;">
@@ -145,7 +182,7 @@
         // ▼ Component.js から setupHeader を取り込む
         import { setupHeader } from "./Component.js";
         
-        import { collection, onSnapshot, query, addDoc, doc, updateDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+        import { collection, onSnapshot, query, addDoc, doc, updateDoc, deleteDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
         import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
 
         let currentUserId = "";
@@ -156,6 +193,13 @@
         function getTodayStr() {
             const now = new Date();
             return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        }
+
+        function getTimestampMillis(ts) {
+            if (!ts) return 0;
+            if (typeof ts.toMillis === 'function') return ts.toMillis();
+            if (ts.seconds) return ts.seconds * 1000;
+            return new Date(ts).getTime() || 0;
         }
 
         onAuthStateChanged(auth, (user) => {
@@ -177,6 +221,8 @@
             document.getElementById('btn-open-create').onclick = openCreateModal;
             document.getElementById('btn-cancel-form').onclick = closeFormModal;
             document.getElementById('post-form').onsubmit = handleFormSubmit;
+
+            document.getElementById('btn-close-like-users').onclick = closeLikeUsersModal;
             
             document.getElementById('btn-cancel-delete').onclick = () => {
                 document.getElementById('delete-modal').style.display = 'none';
@@ -196,8 +242,8 @@
             const q = query(collection(db, "boardPosts"));
             onSnapshot(q, (snapshot) => {
                 dbPosts = [];
-                snapshot.forEach(doc => {
-                    dbPosts.push({ id: doc.id, ...doc.data() });
+                snapshot.forEach(docSnap => {
+                    dbPosts.push({ id: docSnap.id, ...docSnap.data() });
                 });
                 renderPublicList();
                 renderMyPosts();
@@ -205,9 +251,68 @@
         }
 
         function escapeHTML(str) {
-            return str.replace(/[&<>'"]/g, 
+            return String(str || '').replace(/[&<>'"]/g, 
                 tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
             );
+        }
+
+        // ==========================================
+        // いいねの切り替え（arrayUnion / arrayRemove）
+        // ==========================================
+        async function toggleLike(postId, btnEl) {
+            if (!currentUserId) return;
+            const post = dbPosts.find(p => p.id === postId);
+            if (!post) return;
+
+            const likedBy = Array.isArray(post.likedBy) ? post.likedBy : [];
+            const alreadyLiked = likedBy.includes(currentUserId);
+
+            if (btnEl) btnEl.disabled = true;
+            try {
+                await updateDoc(doc(db, "boardPosts", postId), {
+                    likedBy: alreadyLiked ? arrayRemove(currentUserId) : arrayUnion(currentUserId)
+                });
+            } catch (error) {
+                console.error("いいね更新エラー:", error);
+                alert("いいねの更新に失敗しました。通信環境を確認してください。");
+                if (btnEl) btnEl.disabled = false;
+            }
+        }
+
+        // ==========================================
+        // いいねした人一覧モーダルを開く（投稿者本人用）
+        // ==========================================
+        function openLikeUsersModal(postId) {
+            const post = dbPosts.find(p => p.id === postId);
+            if (!post) return;
+
+            const likedBy = Array.isArray(post.likedBy) ? [...post.likedBy].sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true })) : [];
+
+            document.getElementById('like-users-post-title').textContent = post.title;
+            document.getElementById('like-users-count').textContent = `合計 ${likedBy.length} 件`;
+
+            const body = document.getElementById('like-users-body');
+            if (likedBy.length === 0) {
+                body.innerHTML = '<p style="text-align:center; color:#888; padding: 15px 0;">まだいいねはありません。</p>';
+            } else {
+                const ul = document.createElement('ul');
+                ul.className = 'like-user-list';
+                likedBy.forEach(uid => {
+                    const li = document.createElement('li');
+                    li.textContent = uid;
+                    ul.appendChild(li);
+                });
+                body.innerHTML = '';
+                body.appendChild(ul);
+            }
+
+            document.getElementById('like-users-modal').style.display = 'flex';
+            document.body.classList.add('modal-open');
+        }
+
+        function closeLikeUsersModal() {
+            document.getElementById('like-users-modal').style.display = 'none';
+            document.body.classList.remove('modal-open');
         }
 
         // ==========================================
@@ -220,7 +325,7 @@
 
             // 承認済み かつ 期限内のものを抽出して、作成日の新しい順に並べる
             const publicPosts = dbPosts.filter(p => p.status === 'approved' && p.expireDate >= todayStr)
-                                       .sort((a, b) => b.createdAt - a.createdAt);
+                                       .sort((a, b) => getTimestampMillis(b.createdAt) - getTimestampMillis(a.createdAt));
 
             if (publicPosts.length === 0) {
                 container.innerHTML = '<p style="text-align:center; color:#999; padding: 20px;">現在、公開中の募集はありません。</p>';
@@ -228,18 +333,40 @@
             }
 
             publicPosts.forEach(post => {
+                const likedBy = Array.isArray(post.likedBy) ? post.likedBy : [];
+                const isLiked = likedBy.includes(currentUserId);
+                const isOwner = post.userId === currentUserId;
+
                 const card = document.createElement('div');
                 card.className = 'board-card';
                 card.innerHTML = `
                     <div class="post-header">
                         <h3 class="post-title">${escapeHTML(post.title)}</h3>
                         <div class="post-meta">
-                            投稿者: <strong>${post.userId}</strong><br>
+                            投稿者: <strong>${escapeHTML(post.userId)}</strong><br>
                             期限: ${post.expireDate.replace(/-/g, '/')}
                         </div>
                     </div>
                     <div class="post-content">${escapeHTML(post.content)}</div>
+                    <div class="post-footer">
+                        <div class="like-group">
+                            <button type="button" class="btn-like ${isLiked ? 'liked' : ''}" data-id="${post.id}">
+                                <span>${isLiked ? '❤️' : '🤍'}</span>
+                                <span>${likedBy.length}</span>
+                            </button>
+                            ${isOwner ? `<button type="button" class="btn-like-users" data-id="${post.id}">👥 いいねした人を確認</button>` : ''}
+                        </div>
+                    </div>
                 `;
+
+                const likeBtn = card.querySelector('.btn-like');
+                likeBtn.addEventListener('click', () => toggleLike(post.id, likeBtn));
+
+                const usersBtn = card.querySelector('.btn-like-users');
+                if (usersBtn) {
+                    usersBtn.addEventListener('click', () => openLikeUsersModal(post.id));
+                }
+
                 container.appendChild(card);
             });
         }
@@ -254,7 +381,7 @@
 
             // 自分の投稿を抽出
             const myPosts = dbPosts.filter(p => p.userId === currentUserId)
-                                   .sort((a, b) => b.createdAt - a.createdAt);
+                                   .sort((a, b) => getTimestampMillis(b.createdAt) - getTimestampMillis(a.createdAt));
 
             if (myPosts.length === 0) {
                 container.innerHTML = '<p style="text-align:center; color:#999; padding: 20px;">あなたの投稿はまだありません。</p>';
@@ -262,6 +389,7 @@
             }
 
             myPosts.forEach(post => {
+                const likedBy = Array.isArray(post.likedBy) ? post.likedBy : [];
                 const card = document.createElement('div');
                 
                 let badgeHtml = "", cardClass = "";
@@ -290,12 +418,19 @@
                     </div>
                     <div class="post-content">${escapeHTML(post.content)}</div>
                     <div class="card-actions">
-                        <button class="btn btn-warning btn-edit-post" data-id="${post.id}">✏️ 編集</button>
-                        <button class="btn btn-danger btn-del-post" data-id="${post.id}">🗑️ 削除</button>
+                        <div class="like-group">
+                            <span style="font-size: 0.9em; font-weight: bold; color: #c2185b;">❤️ ${likedBy.length}</span>
+                            <button type="button" class="btn-like-users" data-id="${post.id}">👥 いいねした人を確認</button>
+                        </div>
+                        <div class="card-edit-btns">
+                            <button class="btn btn-warning btn-edit-post" data-id="${post.id}">✏️ 編集</button>
+                            <button class="btn btn-danger btn-del-post" data-id="${post.id}">🗑️ 削除</button>
+                        </div>
                     </div>
                 `;
                 
                 // イベントリスナーの付与
+                card.querySelector('.btn-like-users').addEventListener('click', () => openLikeUsersModal(post.id));
                 card.querySelector('.btn-edit-post').addEventListener('click', (e) => openEditModal(e.target.dataset.id));
                 card.querySelector('.btn-del-post').addEventListener('click', (e) => confirmDelete(e.target.dataset.id));
                 
@@ -375,6 +510,7 @@
                         content: content,
                         expireDate: expireDate,
                         status: 'pending',
+                        likedBy: [],
                         createdAt: serverTimestamp(),
                         updatedAt: serverTimestamp()
                     });
