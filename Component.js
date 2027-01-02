@@ -91,7 +91,7 @@ export function showLogoutModal() {
 /**
  * ページ上部にヘッダー（と必要なメニュー）を自動生成する
  * @param {string} title - 画面左上に表示するタイトル
- * @param {string} type - 'back' | 'dict-back' | 'hamburger'
+ * @param {string} type - 'back' | 'dict-back' | 'hamburger' | 'dict-hamburger'
  */
 export function setupHeader(title, type = 'back') {
     injectComponentStyles();
@@ -110,9 +110,14 @@ export function setupHeader(title, type = 'back') {
             </div>
         `;
     } 
-    else if (type === 'hamburger') {
+    else if (type === 'hamburger' || type === 'dict-hamburger') {
+        const dictBtnHtml = (type === 'dict-hamburger')
+            ? `<button class="btn btn-info" id="btn-open-dict" style="background-color: #00bcd4; color: white; padding: 8px 14px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; margin-right: 12px;">📖 名簿辞書設定</button>`
+            : '';
+
         rightContent = `
             <div class="header-actions">
+                ${dictBtnHtml}
                 <div class="hamburger" id="hamburger-btn">
                     <span></span><span></span><span></span>
                 </div>
@@ -126,8 +131,8 @@ export function setupHeader(title, type = 'back') {
             // 管理者用メニュー
             menuItems = `
                 <li class="menu-category">管理者メニュー</li>
-                <li><a href="admin_announcements.html" style="color: #333;">告知・締め切り管理</a></li>
                 <li><a href="admin_live_manager.html" style="color: #333;">ライブ審査・管理</a></li>
+                <li><a href="admin_announcements.html" style="color: #333;">告知・締め切り管理</a></li>
                 <li><a href="admin_fee_collection.html" style="color: #333;">出演費集金状況管理</a></li>
                 <li><a href="admin_board.html" id="nav-admin-board-link" style="color: #333; display: flex; align-items: center;"><span>掲示板の審査・管理</span></a></li>
             `;
