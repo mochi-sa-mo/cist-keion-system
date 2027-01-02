@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>告知・締め切り管理 - 部室予約システム</title>
+    <script>
+        const checkRole = localStorage.getItem('userRole');
+        if (checkRole !== 'admin' && checkRole !== 'adminadmin') {
+            alert('アクセス権限がありません。');
+            window.location.replace('login.html');
+        }
+    </script>
+    <style>
+        html, body {
+            overflow-x: hidden;
+            width: 100%;
+        }
+        * {
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary-color: #4A90E2;
+            --primary-hover: #357abd;
+            --bg-color: #f5f7fa;
+            --border-color: #ccc;
+        }
+
+        body.modal-open {
+            overflow: hidden;
+        }
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+
+        .dashboard-section {
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            width: 100%;
+            min-width: 0;
+        }
+
+        .section-title {
+            margin-top: 0;
+            margin-bottom: 15px;
+            border-left: 5px solid var(--primary-color);
+            padding-left: 10px;
+            font-size: 1.3em;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .announcement-dashboard {
+            display: flex;
+            gap: 20px;
+        }
+        .announcement-form-box {
+            flex: 1;
+            border-right: 1px solid var(--border-color);
+            padding-right: 20px;
+            min-width: 0;
+        }
+        .announcement-list-box {
+            flex: 1.5;
+            min-width: 0;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 5px;
+            flex-wrap: wrap;
+        }
+        .tab {
+            padding: 8px 16px;
+            cursor: pointer;
+            border-radius: 4px 4px 0 0;
+            background: #e0e0e0;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+        .tab.active {
+            background: var(--primary-color);
+            color: white;
+        }
+        .form-panel {
+            display: none;
+        }
+        .form-panel.active {
+            display: block;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 4px;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+        .form-group label .required-badge {
+            color: red;
+            margin-left: 4px;
+        }
+        .form-group input, .form-group textarea, .form-group select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            font-size: 1em;
+            font-family: inherit;
+        }
+        .form-group textarea {
+            resize: vertical;
+            height: 70px;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9em;
+            min-width: 450px;
+        }
+        .data-table th, .data-table td {
+            border: 1px solid var(--border-color);
+            padding: 8px;
+            text-align: left;
+        }
+        .data-table th {
+            background: #eee;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            background-color: var(--primary-color);
+            color: white;
+            font-weight: bold;
+            transition: background-color 0.2s;
+            text-align: center;
+        }
+        .btn:hover { background-color: var(--primary-hover); }
+        .btn:disabled { background-color: #ccc; cursor: not-allowed; }
+        .btn-nav { background-color: #e0e0e0; color: #333; }
+        .btn-nav:hover { background-color: #d0d0d0; }
+        .btn-danger { background-color: #d0021b; }
+        .btn-danger:hover { background-color: #a00215; }
+        .btn-action { padding: 4px 8px; font-size: 0.85em; margin-right: 2px; }
+        .btn-warning { background-color: #f5a623; color: white; }
+        .btn-success { background-color: #4caf50; color: white; }
+        .btn-info { background-color: #00bcd4; color: white; }
+        .btn-info:hover { background-color: #0097a7; }
+
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: #fff; padding: 20px; border-radius: 8px; width: 450px; max-width: 92%; max-height: 90vh; overflow-y: auto; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+        .modal-content.center-text { text-align: center; width: 350px; border-top: 5px solid var(--primary-color); }
+        .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 15px; }
+        .confirm-actions { display: flex; gap: 10px; margin-top: 20px; }
+        .confirm-actions .btn { flex: 1; padding: 12px; }
+
+        @media (max-width: 768px) {
+            body { padding: 10px; }
+            .announcement-dashboard { flex-direction: column; gap: 15px; }
+            .announcement-form-box { border-right: none; padding-right: 0; border-bottom: 1px solid var(--border-color); padding-bottom: 20px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="dashboard-section">
+        <div class="section-title">📢 告知・締め切りの一括管理（未入力でもOK）</div>
+        <div class="announcement-dashboard">
+            <div class="announcement-form-box">
+                <div class="tabs">
+                    <div class="tab active" id="tab-event">イベント登録</div>
+                    <div class="tab" id="tab-deadline">締め切り登録</div>
+                    <div class="tab" id="tab-sheet">シート提出登録</div>
+                </div>
+
+                <form id="form-event" class="form-panel active">
+                    <div class="form-group"><label>件名<span class="required-badge">*</span></label><input type="text" id="e-title" placeholder="例: ○○LIVEについて"></div>
+                    <div class="form-group"><label>日時</label><input type="datetime-local" id="e-date" placeholder="例: 1月1日"></div>
+                    <div class="form-group"><label>場所</label><input type="text" id="e-location" placeholder="例: 場所"></div>
+                    <div class="form-group"><label>タイムスケジュール</label><textarea id="e-schedule"></textarea></div>
+                    <div class="form-group"><label>リンク</label><input type="url" id="e-link" placeholder="ここにURLを貼ると、閲覧者が押してそのURLに遷移するようにできます。"></div>
+                    <div class="form-group"><label>備考</label><textarea id="e-notes"></textarea></div>
+                    <div class="form-group"><label>非表示日時<span class="required-badge">*</span></label><input type="date" id="e-expire"></div>
+                    <button type="submit" class="btn">即時公開する</button>
+                </form>
+
+                <form id="form-deadline" class="form-panel">
+                    <div class="form-group"><label>件名<span class="required-badge">*</span></label><input type="text" id="d-title" placeholder="例: ○○LIVEについて"></div>
+                    <div class="form-group"><label>日時</label><input type="datetime-local" id="d-date" placeholder="例: 1月1日まで"></div>
+                    <div class="form-group"><label>提出先</label><input type="text" id="d-sub" placeholder="例: ○○のLINEまで"></div>
+                    <div class="form-group"><label>リンク</label><input type="url" id="d-link" placeholder="ここにURLを貼ると、閲覧者が押してそのURLに遷移するようにできます。"></div>
+                    <div class="form-group"><label>備考</label><textarea id="d-notes"></textarea></div>
+                    <div class="form-group"><label>非表示日時<span class="required-badge">*</span></label><input type="date" id="d-expire"></div>
+                    <button type="submit" class="btn">即時公開する</button>
+                </form>
+
+                <form id="form-sheet" class="form-panel">
+                    <div class="form-group">
+                        <label>対象ライブ</label>
+                        <select id="s-live"><option value="">選択してください</option></select>
+                    </div>
+                    <div class="form-group"><label>件名</label><input type="text" id="s-title" placeholder="ライブを選択すると自動入力されます"></div>
+                    <div class="form-group"><label>提出先リンク (Googleフォーム等)</label><input type="url" id="s-link" placeholder="URLを入力してください"></div>
+                    <div class="form-group"><label>備考</label><textarea id="s-notes"></textarea></div>
+                    <div class="form-group"><label>締め切り日時 (非表示日時)<span class="required-badge">*</span></label><input type="date" id="s-expire" required></div>
+                    <button type="submit" class="btn">即時公開する</button>
+                </form>
+            </div>
+
+            <div class="announcement-list-box">
+                <h3 style="margin-top:0; font-size:1.1em;">登録中の案内一覧（期限順）</h3>
+                <div style="overflow-x:auto; overflow-y:auto; max-height:540px; width:100%;">
+                    <table class="data-table">
+                        <thead><tr><th>区分</th><th>件名</th><th>非表示日時</th><th>操作</th></tr></thead>
+                        <tbody id="announcement-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 編集用モーダル -->
+    <div class="modal" id="edit-modal">
+        <div class="modal-content">
+            <h3 style="margin-top:0;">登録内容の編集</h3>
+            <div id="modal-form-body"></div>
+            <div class="modal-footer">
+                <button class="btn" style="background:#999;" id="btn-edit-cancel">キャンセル</button>
+                <button class="btn" id="btn-edit-save">変更を保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 削除確認モーダル -->
+    <div class="modal" id="confirm-modal">
+        <div class="modal-content center-text" id="modal-border-color">
+            <h3 id="confirm-modal-title" style="margin-top: 0; padding-bottom: 5px; border-bottom: 2px solid var(--primary-color);">確認</h3>
+            <p id="confirm-modal-message" style="color: #555; font-size: 0.95em; line-height: 1.5; margin: 15px 0; text-align: left;"></p>
+            <div class="confirm-actions">
+                <button class="btn btn-nav" id="btn-confirm-cancel">キャンセル</button>
+                <button class="btn" id="btn-confirm-execute">実行する</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { db, auth } from "./firebase.js";
+        import { collection, onSnapshot, addDoc, doc, updateDoc, deleteDoc, getDocs, query } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+        import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
+        import { setupHeader } from "./Component.js";
+
+        let dbAnnouncements = [];
+        let dbLives = [];
+
+        let currentEditingId = null;
+        let currentEditingType = null;
+
+        let pendingConfirmAction = null;
+        let pendingConfirmData = null;
+
+        let currentUserId = "不明な管理者";
+
+        async function loadLivesForDropdown() {
+            try {
+                const snap = await getDocs(query(collection(db, "lives")));
+                dbLives = [];
+                let html = '<option value="">選択してください</option>';
+                snap.forEach(docSnap => {
+                    const data = docSnap.data();
+                    dbLives.push({ id: docSnap.id, name: data.name });
+                    html += `<option value="${docSnap.id}">${data.name}</option>`;
+                });
+                const sLive = document.getElementById('s-live');
+                if (sLive) sLive.innerHTML = html;
+            } catch (err) {
+                console.error("ライブ一覧取得エラー:", err);
+                const sLive = document.getElementById('s-live');
+                if (sLive) sLive.innerHTML = '<option value="">エラー</option>';
+            }
+        }
+
+        window.onload = function() {
+            const role = localStorage.getItem('userRole');
+            if (role !== 'admin' && role !== 'adminadmin') {
+                alert('アクセス権限がありません。');
+                window.location.href = 'login.html';
+                return;
+            }
+
+            setupHeader('告知・締め切り管理', 'back');
+
+            onAuthStateChanged(auth, (user) => {
+                if (user) {
+                    currentUserId = user.email.split('@')[0];
+                }
+            });
+
+            document.getElementById('btn-confirm-cancel').onclick = closeConfirmModal;
+            document.getElementById('btn-confirm-execute').onclick = executeConfirmAction;
+
+            document.getElementById('tab-event').onclick = () => switchTab('event');
+            document.getElementById('tab-deadline').onclick = () => switchTab('deadline');
+            document.getElementById('tab-sheet').onclick = () => switchTab('sheet');
+
+            document.getElementById('form-event').onsubmit = (e) => submitAnnouncement(e, 'event');
+            document.getElementById('form-deadline').onsubmit = (e) => submitAnnouncement(e, 'deadline');
+            document.getElementById('form-sheet').onsubmit = (e) => submitAnnouncement(e, 'sheet');
+
+            document.getElementById('s-live').addEventListener('change', function() {
+                const selectedText = this.options[this.selectedIndex].text;
+                if (this.value) {
+                    document.getElementById('s-title').value = `【${selectedText}】エントリーシート提出`;
+                } else {
+                    document.getElementById('s-title').value = "";
+                }
+            });
+
+            document.getElementById('btn-edit-cancel').onclick = closeEditModal;
+            document.getElementById('btn-edit-save').onclick = saveEditedData;
+
+            startRealtimeSync();
+            loadLivesForDropdown();
+        };
+
+        function switchTab(type) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.form-panel').forEach(p => p.classList.remove('active'));
+            document.getElementById(`tab-${type}`).classList.add('active');
+            document.getElementById(`form-${type}`).classList.add('active');
+        }
+
+        function startRealtimeSync() {
+            onSnapshot(collection(db, "announcements"), (snapshot) => {
+                dbAnnouncements = [];
+                snapshot.forEach(docSnap => {
+                    dbAnnouncements.push({ id: docSnap.id, ...docSnap.data() });
+                });
+                renderAnnouncements();
+            });
+        }
+
+        function showConfirmModal(title, message, action, data, btnText, color) {
+            document.getElementById('confirm-modal-title').textContent = title;
+            document.getElementById('confirm-modal-message').innerHTML = message;
+
+            const btnExecute = document.getElementById('btn-confirm-execute');
+            btnExecute.textContent = btnText;
+            btnExecute.style.backgroundColor = color;
+            btnExecute.disabled = false;
+            document.getElementById('modal-border-color').style.borderTopColor = color;
+            document.getElementById('confirm-modal-title').style.borderBottomColor = color;
+
+            pendingConfirmAction = action;
+            pendingConfirmData = data;
+
+            document.getElementById('confirm-modal').style.display = 'flex';
+            document.body.classList.add('modal-open');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').style.display = 'none';
+            document.body.classList.remove('modal-open');
+            pendingConfirmAction = null;
+            pendingConfirmData = null;
+        }
+
+        async function executeConfirmAction() {
+            const action = pendingConfirmAction;
+            const data = pendingConfirmData;
+
+            const execBtn = document.getElementById('btn-confirm-execute');
+            execBtn.disabled = true;
+            execBtn.textContent = '処理中...';
+
+            if (action === 'delete_announcement') {
+                const id = data;
+                const target = dbAnnouncements.find(a => a.id === id);
+                const title = target ? target.title : "不明な案内";
+                const annType = target ? target.type : "unknown";
+                const typeName = annType === 'event' ? 'イベント' : annType === 'deadline' ? '締め切り' : 'シート提出';
+
+                try {
+                    await deleteDoc(doc(db, "announcements", id));
+                    await addDoc(collection(db, "logs"), {
+                        timestamp: new Date().toISOString(),
+                        category: "announcement",
+                        annType: annType,
+                        opType: "delete",
+                        title: title,
+                        userId: currentUserId,
+                        detail: `管理者(${currentUserId})が${typeName}「${title}」を完全に削除しました`
+                    });
+                } catch (error) {
+                    console.error("削除エラー:", error);
+                }
+                closeConfirmModal();
+            }
+
+            if (execBtn) {
+                execBtn.disabled = false;
+            }
+        }
+
+        async function submitAnnouncement(event, type) {
+            event.preventDefault();
+            const prefix = type === 'event' ? 'e' : type === 'deadline' ? 'd' : 's';
+
+            const expireDate = document.getElementById(`${prefix}-expire`).value;
+            if (!expireDate) return alert('非表示日時（締め切り日）を入力してください。');
+            const expire = expireDate + "T23:59";
+
+            let title = document.getElementById(`${prefix}-title`).value.trim();
+            if (type !== 'sheet' && !title) return alert('件名を入力してください。');
+
+            if (type === 'sheet' && !title) {
+                const sLive = document.getElementById('s-live');
+                const liveName = sLive.options[sLive.selectedIndex].text;
+                title = `【${liveName}】エントリーシート提出`;
+            }
+
+            const data = {
+                type: type,
+                title: title,
+                expire: expire,
+                deleted: false,
+                createdAt: new Date().toISOString()
+            };
+
+            if (type === 'event') {
+                data.date = document.getElementById('e-date').value.trim();
+                data.location = document.getElementById('e-location').value.trim();
+                data.schedule = document.getElementById('e-schedule').value.trim();
+                data.link = document.getElementById('e-link').value.trim();
+                data.notes = document.getElementById('e-notes').value.trim();
+            } else if (type === 'deadline') {
+                data.date = document.getElementById('d-date').value.trim();
+                data.submissionTo = document.getElementById('d-sub').value.trim();
+                data.link = document.getElementById('d-link').value.trim();
+                data.notes = document.getElementById('d-notes').value.trim();
+            } else if (type === 'sheet') {
+                data.targetLiveId = document.getElementById('s-live').value;
+                data.link = document.getElementById('s-link').value.trim();
+                data.notes = document.getElementById('s-notes').value.trim();
+            }
+
+            const typeName = type === 'event' ? 'イベント' : type === 'deadline' ? '締め切り' : 'シート提出';
+
+            try {
+                await addDoc(collection(db, "announcements"), data);
+                await addDoc(collection(db, "logs"), {
+                    timestamp: new Date().toISOString(),
+                    category: "announcement",
+                    annType: type,
+                    opType: "create",
+                    title: title,
+                    expire: expire,
+                    userId: currentUserId,
+                    detail: `管理者(${currentUserId})が${typeName}「${title}」を登録しました`
+                });
+                document.getElementById(`form-${type}`).reset();
+                alert('登録しました。');
+            } catch (error) {
+                alert('送信エラーが発生しました。');
+            }
+        }
+
+        function renderAnnouncements() {
+            const tbody = document.getElementById('announcement-tbody');
+            tbody.innerHTML = '';
+            const sortedData = [...dbAnnouncements].sort((a, b) => a.expire < b.expire ? -1 : a.expire > b.expire ? 1 : 0);
+
+            sortedData.forEach(item => {
+                const tr = document.createElement('tr');
+                if (item.deleted) {
+                    tr.style.backgroundColor = '#f5f5f5';
+                }
+
+                const typeName = item.type === 'event' ? 'イベント' : item.type === 'deadline' ? '締め切り' : 'シート提出';
+                const typeTd = document.createElement('td');
+                typeTd.innerHTML = typeName + (item.deleted ? '<br><span style="color:#d0021b; font-size:0.8em; font-weight:bold;">(非表示)</span>' : '');
+
+                const titleTd = document.createElement('td'); titleTd.textContent = item.title;
+                const expireTd = document.createElement('td'); expireTd.textContent = item.expire ? item.expire.replace('T', ' ') : '-';
+
+                const opTd = document.createElement('td');
+
+                const toggleBtn = document.createElement('button');
+                toggleBtn.className = 'btn btn-action ' + (item.deleted ? 'btn-success' : 'btn-warning');
+                toggleBtn.textContent = item.deleted ? '表示' : '隠す';
+                toggleBtn.onclick = async () => {
+                    try {
+                        await updateDoc(doc(db, "announcements", item.id), { deleted: !item.deleted });
+                    } catch (error) {
+                        alert("状態の変更に失敗しました。");
+                    }
+                };
+
+                const editBtn = document.createElement('button');
+                editBtn.className = 'btn btn-action btn-info';
+                editBtn.textContent = '編';
+                editBtn.onclick = () => openEditModal(item);
+
+                const delBtn = document.createElement('button');
+                delBtn.className = 'btn btn-danger btn-action';
+                delBtn.textContent = '削';
+                delBtn.onclick = () => deleteAnnouncement(item.id);
+
+                opTd.appendChild(toggleBtn);
+                opTd.appendChild(editBtn);
+                opTd.appendChild(delBtn);
+
+                tr.appendChild(typeTd); tr.appendChild(titleTd); tr.appendChild(expireTd); tr.appendChild(opTd);
+                tbody.appendChild(tr);
+            });
+        }
+
+        function deleteAnnouncement(id) {
+            showConfirmModal(
+                '削除の確認',
+                'この案内を完全に削除しますか？<br>※一時的に隠したい場合は「隠す」ボタンを使用してください。',
+                'delete_announcement',
+                id,
+                '削除する',
+                '#d0021b'
+            );
+        }
+
+        function openEditModal(item) {
+            currentEditingId = item.id;
+            currentEditingType = item.type;
+            const body = document.getElementById('modal-form-body');
+
+            const expireDateOnly = item.expire ? item.expire.split('T')[0] : '';
+
+            let html = `
+                <div class="form-group"><label>件名 *</label><input type="text" id="edit-title" value="${item.title || ''}"></div>
+            `;
+
+            if (item.type === 'event') {
+                html += `
+                    <div class="form-group"><label>日時</label><input type="datetime-local" id="edit-date" value="${item.date || ''}"></div>
+                    <div class="form-group"><label>場所</label><input type="text" id="edit-location" value="${item.location || ''}"></div>
+                    <div class="form-group"><label>タイムスケジュール</label><textarea id="edit-schedule">${item.schedule || ''}</textarea></div>
+                `;
+            } else if (item.type === 'deadline') {
+                html += `
+                    <div class="form-group"><label>日時</label><input type="datetime-local" id="edit-date" value="${item.date || ''}"></div>
+                    <div class="form-group"><label>提出先</label><input type="text" id="edit-sub" value="${item.submissionTo || ''}"></div>
+                `;
+            } else if (item.type === 'sheet') {
+                let optionsHtml = '<option value="">選択してください</option>';
+                dbLives.forEach(l => {
+                    const selected = (l.id === item.targetLiveId) ? 'selected' : '';
+                    optionsHtml += `<option value="${l.id}" ${selected}>${l.name}</option>`;
+                });
+                html += `
+                    <div class="form-group"><label>対象ライブ</label><select id="edit-targetLiveId">${optionsHtml}</select></div>
+                `;
+            }
+
+            html += `
+                <div class="form-group"><label>リンク</label><input type="url" id="edit-link" value="${item.link || ''}"></div>
+                <div class="form-group"><label>備考</label><textarea id="edit-notes">${item.notes || ''}</textarea></div>
+                <div class="form-group"><label>非表示日 (時間は23:59固定) *</label><input type="date" id="edit-expire-date" value="${expireDateOnly}"></div>
+            `;
+
+            body.innerHTML = html;
+            document.getElementById('edit-modal').style.display = 'flex';
+            document.body.classList.add('modal-open');
+        }
+
+        function closeEditModal() {
+            document.getElementById('edit-modal').style.display = 'none';
+            document.body.classList.remove('modal-open');
+            currentEditingId = null;
+            currentEditingType = null;
+        }
+
+        async function saveEditedData() {
+            const title = document.getElementById('edit-title').value.trim();
+            const expireDateStr = document.getElementById('edit-expire-date').value;
+
+            if (!title || !expireDateStr) return alert('件名と非表示日は必須です');
+
+            const expire = expireDateStr + "T23:59";
+
+            const updateData = {
+                title: title,
+                link: document.getElementById('edit-link').value.trim(),
+                notes: document.getElementById('edit-notes').value.trim(),
+                expire: expire
+            };
+
+            if (currentEditingType === 'event') {
+                updateData.date = document.getElementById('edit-date').value.trim();
+                updateData.location = document.getElementById('edit-location').value.trim();
+                updateData.schedule = document.getElementById('edit-schedule').value.trim();
+            } else if (currentEditingType === 'deadline') {
+                updateData.date = document.getElementById('edit-date').value.trim();
+                updateData.submissionTo = document.getElementById('edit-sub').value.trim();
+            } else if (currentEditingType === 'sheet') {
+                updateData.targetLiveId = document.getElementById('edit-targetLiveId').value;
+            }
+
+            try {
+                await updateDoc(doc(db, "announcements", currentEditingId), updateData);
+                await addDoc(collection(db, "logs"), {
+                    timestamp: new Date().toISOString(),
+                    category: "announcement",
+                    opType: "update",
+                    title: title,
+                    expire: expire,
+                    userId: currentUserId,
+                    detail: `管理者(${currentUserId})が案内「${title}」の登録情報を編集しました`
+                });
+                closeEditModal();
+                alert('変更を保存しました。');
+            } catch (error) {
+                console.error(error);
+                alert('保存に失敗しました。');
+            }
+        }
+    </script>
+</body>
+</html>
