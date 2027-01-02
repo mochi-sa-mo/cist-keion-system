@@ -7,8 +7,9 @@
 
     <script>
         // システム管理者(sysadmin)のみアクセスを許可
-        if (localStorage.getItem('userRole') !== 'sysadmin') {
-            alert('このページにアクセスする権限がありません。');
+        const checkRole = localStorage.getItem('userRole');
+        if (checkRole !== 'sysadmin' && checkRole !== 'adminadmin') {
+            alert('アクセス権限がありません。');
             window.location.replace('login.html');
         }
     </script>
