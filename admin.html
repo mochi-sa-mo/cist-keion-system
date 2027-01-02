@@ -492,10 +492,10 @@
     <div class="admin-layout">
         <div class="dashboard-section">
             <div class="section-title">
-                <span>予約状態の調整・枠ブロック</span>
+                <span>予約調整</span>
                 <div class="title-actions">
-                    <button class="btn" id="btn-bulk-confirm-single" style="background: var(--primary-color);">単独予約を一括確定</button>
-                    <button class="btn" id="btn-download-img" style="background:#28a745;">共有用画像をダウンロード</button>
+                    <button class="btn" id="btn-bulk-confirm-single" style="background: var(--primary-color);">一括確定</button>
+                    <button class="btn" id="btn-download-img" style="background:#28a745;">画像をダウンロード</button>
                 </div>
             </div>
             
@@ -505,9 +505,6 @@
                 <button class="btn btn-nav" id="btn-admin-next">次の週 →</button>
             </div>
 
-            <p class="caption-non-capture" style="font-size:0.85em; color:#666; margin-top:-10px; text-align:center;">
-                ※各曜日の下部にある「一括」ボタンを押すと、その曜日の全コマを一括してブロック／解除できます。
-            </p>
             <div id="capture-area">
                 <div id="capture-inner">
                     <h2 id="capture-title" style="margin-top:0; text-align:center; display:none;">部室確定時間割 (次週分)</h2>
@@ -538,10 +535,10 @@
             </div>
             <div class="form-group">
                 <label for="block-edit-text">表示する文言（空欄の場合は「予約不可」）</label>
-                <input type="text" id="block-edit-text" placeholder="例: 機材点検、ミーティング">
+                <input type="text" id="block-edit-text" placeholder="例: 機材点検など">
             </div>
             <div style="display:flex; flex-direction:column; gap:8px; margin-top:15px;">
-                <button class="btn" id="btn-block-save">文言を保存する</button>
+                <button class="btn" id="btn-block-save">表示を保存する</button>
                 <button class="btn btn-danger" id="btn-block-unblock">予約不可を解除する</button>
                 <button class="btn btn-nav" id="btn-block-cancel">キャンセル</button>
             </div>
