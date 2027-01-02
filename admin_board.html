@@ -48,8 +48,18 @@
         .author-name { color: #0056b3; font-weight: bold; }
         
         .post-content { font-size: 0.95em; color: #444; line-height: 1.6; white-space: pre-wrap; background: #f9f9f9; padding: 10px; border-radius: 4px; border: 1px solid #eee; }
+
+        /* いいね確認エリア */
+        .like-info-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+        .like-count-badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: #fce4ec; color: #c2185b; font-weight: bold; font-size: 0.85em; }
+        .btn-like-users { padding: 5px 10px; border-radius: 4px; border: 1px solid #ccc; background: #f5f5f5; color: #444; font-size: 0.8em; font-weight: bold; cursor: pointer; transition: background-color 0.15s; }
+        .btn-like-users:hover { background: #e8e8e8; color: #222; }
+
+        .like-user-list { list-style: none; padding: 0; margin: 10px 0 0; max-height: 260px; overflow-y: auto; border: 1px solid #e0e0e0; border-radius: 6px; text-align: left; }
+        .like-user-list li { padding: 8px 12px; border-bottom: 1px solid #eee; font-size: 0.95em; color: #333; }
+        .like-user-list li:last-child { border-bottom: none; }
         
-        .card-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 15px; flex-wrap: wrap; }
+        .card-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
         .card-actions .btn { font-size: 0.9em; padding: 8px 12px; flex: 1; min-width: 80px; }
 
         .success-message { color: #4caf50; font-size: 0.9em; margin-bottom: 15px; display: none; padding: 10px; background: #e8f5e9; border-radius: 4px; font-weight: bold; text-align: center; }
@@ -89,6 +99,19 @@
         <div id="panel-rejected" class="panel"><div id="list-rejected"></div></div>
     </div>
 
+    <!-- いいねした人一覧モーダル -->
+    <div class="modal" id="like-users-modal">
+        <div class="modal-content" style="width: 380px; border-top: 5px solid #e91e63; text-align: left;">
+            <h3 style="margin-top: 0; border-bottom: 2px solid #e91e63; padding-bottom: 5px; color: #c2185b; text-align: center;">❤️ いいねした人</h3>
+            <div id="like-users-post-title" style="font-weight: bold; font-size: 0.95em; color: #333; margin-bottom: 6px;"></div>
+            <div id="like-users-count" style="font-size: 0.85em; color: #666;"></div>
+            <div id="like-users-body"></div>
+            <div class="confirm-actions" style="margin-top: 15px;">
+                <button class="btn btn-nav" id="btn-close-like-users">閉じる</button>
+            </div>
+        </div>
+    </div>
+
     <!-- 汎用アクション確認モーダル -->
     <div class="modal" id="confirm-modal">
         <div class="modal-content" id="modal-border">
@@ -111,11 +134,24 @@
         let pendingAction = null;
         let targetPostId = null;
 
+        function getTodayStr() {
+            const now = new Date();
+            return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        }
+
+        function getTimestampMillis(ts) {
+            if (!ts) return 0;
+            if (typeof ts.toMillis === 'function') return ts.toMillis();
+            if (ts.seconds) return ts.seconds * 1000;
+            return new Date(ts).getTime() || 0;
+        }
+
         window.onload = () => {
             document.getElementById('tab-pending').onclick = () => switchTab('pending');
             document.getElementById('tab-approved').onclick = () => switchTab('approved');
             document.getElementById('tab-rejected').onclick = () => switchTab('rejected');
 
+            document.getElementById('btn-close-like-users').onclick = closeLikeUsersModal;
             document.getElementById('btn-confirm-cancel').onclick = closeConfirmModal;
             document.getElementById('btn-confirm-execute').onclick = executeAction;
 
@@ -130,12 +166,13 @@
         }
 
         function translateId(id) {
-            if (nameDictionary[id]) { return `${id} <span class="author-name">(${nameDictionary[id]})</span>`; }
-            return id;
+            if (!id) return '不明';
+            if (nameDictionary[id]) { return `${escapeHTML(id)} <span class="author-name">(${escapeHTML(nameDictionary[id])})</span>`; }
+            return escapeHTML(id);
         }
 
         function escapeHTML(str) {
-            return str.replace(/[&<>'"]/g, 
+            return String(str || '').replace(/[&<>'"]/g, 
                 tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
             );
         }
@@ -144,11 +181,46 @@
             const q = query(collection(db, "boardPosts"));
             onSnapshot(q, (snapshot) => {
                 dbPosts = [];
-                snapshot.forEach(doc => {
-                    dbPosts.push({ id: doc.id, ...doc.data() });
+                snapshot.forEach(docSnap => {
+                    dbPosts.push({ id: docSnap.id, ...docSnap.data() });
                 });
                 renderLists();
             });
+        }
+
+        function openLikeUsersModal(postId) {
+            const post = dbPosts.find(p => p.id === postId);
+            if (!post) return;
+
+            const likedBy = Array.isArray(post.likedBy)
+                ? [...post.likedBy].sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true }))
+                : [];
+
+            document.getElementById('like-users-post-title').textContent = post.title;
+            document.getElementById('like-users-count').textContent = `合計 ${likedBy.length} 件`;
+
+            const body = document.getElementById('like-users-body');
+            if (likedBy.length === 0) {
+                body.innerHTML = '<p style="text-align:center; color:#888; padding: 15px 0;">まだいいねはありません。</p>';
+            } else {
+                const ul = document.createElement('ul');
+                ul.className = 'like-user-list';
+                likedBy.forEach(uid => {
+                    const li = document.createElement('li');
+                    li.innerHTML = translateId(uid);
+                    ul.appendChild(li);
+                });
+                body.innerHTML = '';
+                body.appendChild(ul);
+            }
+
+            document.getElementById('like-users-modal').style.display = 'flex';
+            document.body.classList.add('modal-open');
+        }
+
+        function closeLikeUsersModal() {
+            document.getElementById('like-users-modal').style.display = 'none';
+            document.body.classList.remove('modal-open');
         }
 
         function renderLists() {
@@ -162,30 +234,36 @@
 
             let countP = 0, countA = 0, countR = 0;
 
-            const sortedPosts = dbPosts.sort((a, b) => b.updatedAt - a.updatedAt); // 更新日時が新しい順
+            const todayStr = getTodayStr();
+            const sortedPosts = [...dbPosts].sort((a, b) => getTimestampMillis(b.updatedAt || b.createdAt) - getTimestampMillis(a.updatedAt || a.createdAt));
 
             sortedPosts.forEach(post => {
                 const card = document.createElement('div');
                 card.className = `board-card ${post.status}`;
                 
-                let isExpired = false;
-                const todayStr = new Date().toISOString().split('T')[0];
-                if (post.expireDate < todayStr) isExpired = true;
-
-                let expiredAlert = isExpired ? `<div style="color: #d0021b; font-size: 0.8em; font-weight: bold; margin-bottom: 5px;">⚠️ 掲載期限が切れています</div>` : '';
+                const isExpired = post.expireDate && post.expireDate < todayStr;
+                const expiredAlert = isExpired ? `<div style="color: #d0021b; font-size: 0.8em; font-weight: bold; margin-bottom: 5px;">⚠️ 掲載期限が切れています</div>` : '';
+                const authorId = post.userId || post.authorId || '';
+                const likedBy = Array.isArray(post.likedBy) ? post.likedBy : [];
 
                 card.innerHTML = `
                     ${expiredAlert}
                     <div class="post-header">
                         <h3 class="post-title">${escapeHTML(post.title)}</h3>
                         <div class="post-meta">
-                            投稿者: ${translateId(post.authorId)}<br>
-                            期限: ${post.expireDate.replace(/-/g, '/')}
+                            投稿者: ${translateId(authorId)}<br>
+                            期限: ${post.expireDate ? post.expireDate.replace(/-/g, '/') : '-'}
                         </div>
                     </div>
                     <div class="post-content">${escapeHTML(post.content)}</div>
+                    <div class="like-info-row">
+                        <span class="like-count-badge">❤️ ${likedBy.length}</span>
+                        <button type="button" class="btn-like-users" data-id="${post.id}">👥 いいねした人を確認</button>
+                    </div>
                     <div class="card-actions" id="actions-${post.id}"></div>
                 `;
+
+                card.querySelector('.btn-like-users').addEventListener('click', () => openLikeUsersModal(post.id));
 
                 const actionsDiv = card.querySelector(`#actions-${post.id}`);
 
@@ -253,10 +331,12 @@
             }
 
             document.getElementById('confirm-modal').style.display = 'flex';
+            document.body.classList.add('modal-open');
         }
 
         function closeConfirmModal() {
             document.getElementById('confirm-modal').style.display = 'none';
+            document.body.classList.remove('modal-open');
             targetPostId = null;
             pendingAction = null;
         }
