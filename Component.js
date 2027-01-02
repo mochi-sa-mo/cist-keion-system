@@ -129,6 +129,9 @@ export function setupHeader(title, type = 'back') {
 
         if (role === 'admin' || role === 'sysadmin' || role === 'adminadmin') {
             // 管理者用メニュー
+            const extraAdminMenu = (role === 'adminadmin' || role === 'sysadmin')
+                ? `<li><a href="sysadmin_bands.html" style="color: #8e44ad;">全バンドデータ一覧・出力</a></li>`
+                : '';
             menuItems = `
                 <li class="menu-category">管理者メニュー</li>
                 <li><a href="admin_live_manager.html" style="color: #333;">ライブ審査・管理</a></li>
