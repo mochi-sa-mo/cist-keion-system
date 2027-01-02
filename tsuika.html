@@ -87,6 +87,10 @@
             justify-content: center;
             font-size: 0.85em;
         }
+        .header-cell.past-header {
+            background-color: #dcdcdc;
+            color: #888;
+        }
         .today-col {
             background-color: #fffde7 !important;
         }
@@ -103,6 +107,11 @@
         }
         .cell.available:hover {
             background-color: #e8f5e9;
+        }
+
+        .cell.past-date {
+            background-color: #d5d5d5;
+            cursor: not-allowed;
         }
 
         .cell.has-existing {
@@ -342,24 +351,36 @@
             const submitBtn = document.getElementById('btn-submit-req');
             
             try {
-                const q = query(collection(db, "bands"), where("memberIds", "array-contains", currentUserId));
+                // ▼ useruserの場合は全バンドを取得、それ以外は所属バンドのみ取得
+                const q = (role === 'useruser')
+                    ? collection(db, "bands")
+                    : query(collection(db, "bands"), where("memberIds", "array-contains", currentUserId));
                 const snap = await getDocs(q);
                 
                 bandSelect.innerHTML = '<option value="">バンドを選択してください</option>';
                 myBands = {};
 
                 if (snap.empty) {
-                    bandSelect.innerHTML = '<option value="">所属しているバンドがありません</option>';
+                    bandSelect.innerHTML = (role === 'useruser')
+                        ? '<option value="">登録されているバンドがありません</option>'
+                        : '<option value="">所属しているバンドがありません</option>';
                     bandSelect.disabled = true;
                     return;
                 }
 
+                // ▼ バンド名順に並び替えて選択肢を生成
+                const bandList = [];
                 snap.forEach(doc => {
                     const data = doc.data();
-                    myBands[doc.id] = data.name;
+                    bandList.push({ id: doc.id, name: data.name || '名称未設定' });
+                });
+                bandList.sort((a, b) => a.name.localeCompare(b.name, 'ja'));
+
+                bandList.forEach(band => {
+                    myBands[band.id] = band.name;
                     const option = document.createElement('option');
-                    option.value = doc.id;
-                    option.textContent = data.name;
+                    option.value = band.id;
+                    option.textContent = band.name;
                     bandSelect.appendChild(option);
                 });
 
@@ -421,6 +442,8 @@
                 dayCell.className = 'header-cell';
                 if (currentWeekDates[dIndex] === todayStr) {
                     dayCell.classList.add('today-col');
+                } else if (currentWeekDates[dIndex] < todayStr) {
+                    dayCell.classList.add('past-header');
                 }
                 
                 const dateParts = currentWeekDates[dIndex].split('-');
@@ -445,6 +468,13 @@
                     const targetDate = currentWeekDates[dIndex];
                     if (targetDate === todayStr) {
                         cell.classList.add('today-col');
+                    }
+
+                    // 昨日以前は灰色にして選択不可にする
+                    if (targetDate < todayStr) {
+                        cell.classList.add('past-date');
+                        grid.appendChild(cell);
+                        return;
                     }
                     
                     const isAdminDisabled = dbDisabledSlots.some(s => s.date === targetDate && s.period === pIndex && s.blocked === true);
