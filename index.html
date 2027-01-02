@@ -258,7 +258,7 @@
         // ▼ Component.js から機能を呼び出す
         import { setupCommonModals, setupHeader } from "./Component.js";
         
-        import { collection, getDocs, doc, updateDoc, addDoc, query, where } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+        import { collection, getDocs, getDoc, doc, updateDoc, addDoc, query, where } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
         import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
 
         const days = ['日', '月', '火', '水', '木', '金', '土'];
@@ -343,36 +343,44 @@
 
                 if (myLeaderBandIds.length === 0) return;
 
-                const entriesQ = query(collection(db, "liveEntries"), where("status", "==", "approved"));
-                const entriesSnap = await getDocs(entriesQ);
-                
-                const unsubmittedMap = {};
-
-                entriesSnap.forEach(doc => {
-                    const data = doc.data();
-                    if (myLeaderBandIds.includes(data.bandId) && data.sheetSubmitted !== true) {
-                        if (!unsubmittedMap[data.liveId]) {
-                            unsubmittedMap[data.liveId] = {
-                                liveName: data.liveName,
-                                announcement: null,
-                                bands: []
-                            };
-                        }
-                        unsubmittedMap[data.liveId].bands.push(data.bandName);
-                    }
-                });
-
-                if (Object.keys(unsubmittedMap).length === 0) return;
-
+                // 有効なシート提出案内から対象ライブを特定
                 const annQ = query(collection(db, "announcements"), where("type", "==", "sheet"));
                 const annSnap = await getDocs(annQ);
-                
-                annSnap.forEach(doc => {
-                    const data = doc.data();
-                    if (!data.deleted && unsubmittedMap[data.targetLiveId]) {
-                        unsubmittedMap[data.targetLiveId].announcement = { id: doc.id, ...data }; 
+                const sheetAnnMap = {};
+                annSnap.forEach(d => {
+                    const data = d.data();
+                    if (!data.deleted && data.targetLiveId) {
+                        sheetAnnMap[data.targetLiveId] = { id: d.id, ...data };
                     }
                 });
+
+                const targetLiveIds = Object.keys(sheetAnnMap);
+                if (targetLiveIds.length === 0) return;
+
+                const unsubmittedMap = {};
+
+                // 各対象ライブのサブコレクション lives/{liveId}/entries を参照
+                await Promise.all(targetLiveIds.map(async (liveId) => {
+                    const [liveSnap, entriesSnap] = await Promise.all([
+                        getDoc(doc(db, "lives", liveId)),
+                        getDocs(query(collection(db, "lives", liveId, "entries"), where("status", "==", "approved")))
+                    ]);
+                    const liveName = liveSnap.exists() ? (liveSnap.data().name || sheetAnnMap[liveId].title) : sheetAnnMap[liveId].title;
+
+                    entriesSnap.forEach(d => {
+                        const data = d.data();
+                        if (myLeaderBandIds.includes(data.bandId) && data.sheetSubmitted !== true) {
+                            if (!unsubmittedMap[liveId]) {
+                                unsubmittedMap[liveId] = {
+                                    liveName: liveName,
+                                    announcement: sheetAnnMap[liveId],
+                                    bands: []
+                                };
+                            }
+                            unsubmittedMap[liveId].bands.push(data.bandName);
+                        }
+                    });
+                }));
 
                 const container = document.getElementById('sheet-alert-container');
                 container.innerHTML = '';
@@ -976,8 +984,29 @@
 
             if (action === 'cancel_reservation') {
                 try {
+                    const targetRes = dbReservations.find(r => r.id === data);
                     const docRef = doc(db, "reservations", data);
                     await updateDoc(docRef, { cancelRequested: true });
+
+                    let slotText = '-';
+                    if (targetRes && targetRes.date) {
+                        const dateParts = targetRes.date.split('-');
+                        const m = parseInt(dateParts[1], 10);
+                        const d = parseInt(dateParts[2], 10);
+                        const dayStr = targetRes.day !== undefined ? days[targetRes.day] : '';
+                        const periodStr = targetRes.period !== undefined ? periods[targetRes.period] : '';
+                        slotText = `${m}/${d}(${dayStr}) ${periodStr}`;
+                    }
+
+                    await addDoc(collection(db, "logs"), {
+                        timestamp: new Date().toISOString(),
+                        category: "reservation",
+                        opType: "cancel",
+                        bandName: targetRes ? (targetRes.bandName || '-') : '-',
+                        userId: currentUserId || '不明',
+                        slot: slotText,
+                        detail: `【取消申請】 ${currentUserId || '不明'} が予約のキャンセル申請を送信しました`
+                    });
                     
                     closeConfirmModal();
                     closeModal(); 
