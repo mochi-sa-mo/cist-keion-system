@@ -138,6 +138,7 @@ export function setupHeader(title, type = 'back') {
                 <li><a href="admin_announcements.html" style="color: #333;">告知・締め切り管理</a></li>
                 <li><a href="admin_fee_collection.html" style="color: #333;">出演費集金状況管理</a></li>
                 <li><a href="admin_board.html" id="nav-admin-board-link" style="color: #333; display: flex; align-items: center;"><span>掲示板の審査・管理</span></a></li>
+                ${extraAdminMenu}
             `;
         } else {
             // 一般部員用メニュー
