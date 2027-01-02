@@ -617,9 +617,10 @@
 
         const DEFAULT_LIVE_COLOR = '#e53935'; // 既存・未設定ライブのデフォルト色（赤）
         const days = ['日', '月', '火', '水', '木', '金', '土'];
-        const periods = ['1限', '2限', '昼休み', '3限', '4限', '5限', '放課後1', '放課後2'];
+        const periods = ['朝', '1限', '2限', '昼休み', '3限', '4限', '5限', '放課後1', '放課後2'];
         
         const periodDetails = [
+            { main: '朝', sub: '', time: '(～9:00)' },
             { main: '1', sub: '限', time: '(9:00<br>～10:30)' },
             { main: '2', sub: '限', time: '(10:45<br>～12:15)' },
             { main: '昼', sub: '休み', time: '(12:15<br>～13:15)' },
@@ -1069,7 +1070,7 @@
         async function toggleColumnBlock(dIndex) {
             const activeDates = getWeekDates(currentWeekOffset);
             const targetDate = activeDates[dIndex];
-            const allPeriods = [0,1,2,3,4,5,6,7];
+            const allPeriods = [0,1,2,3,4,5,6,7,8];
             
             const isAllBlocked = allPeriods.every(pIndex => 
                 dbDisabledSlots.some(s => s.date === targetDate && s.period === pIndex && s.blocked === true)
