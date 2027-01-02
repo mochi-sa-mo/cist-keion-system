@@ -37,6 +37,38 @@
         
         #dict-textarea { min-height: 300px; font-family: monospace; white-space: pre; overflow-wrap: normal; overflow-x: auto; }
 
+        /* ライブカラー選択プリセット */
+        .color-preset-grid { display: flex; gap: 10px; flex-wrap: wrap; padding: 4px 0; }
+        .color-swatch {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 3px solid transparent;
+            cursor: pointer;
+            position: relative;
+            transition: transform 0.15s, box-shadow 0.15s;
+            padding: 0;
+            outline: none;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+        .color-swatch:hover { transform: scale(1.1); }
+        .color-swatch.selected {
+            border-color: #fff;
+            box-shadow: 0 0 0 2.5px #333;
+            transform: scale(1.1);
+        }
+        .color-swatch.selected::after {
+            content: "✓";
+            color: #fff;
+            font-size: 16px;
+            font-weight: bold;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-shadow: 0 1px 2px rgba(0,0,0,0.4);
+        }
+
         .live-control-header { display: flex; gap: 10px; align-items: flex-end; margin-bottom: 10px; flex-wrap: wrap; }
         .live-control-header .form-group { margin-bottom: 0; flex: 1; min-width: 200px; }
         
@@ -167,6 +199,20 @@
             <p id="modal-sub-desc" style="font-size: 0.85em; color: #555; margin-bottom: 15px;">作成と同時に、トップページに募集開始のお知らせを自動生成します。</p>
             <form id="create-live-form">
                 <div class="form-group"><label>ライブ名</label><input type="text" id="new-live-name" required></div>
+                <div class="form-group">
+                    <label>表示カラー（予約管理画面のバッジ色）</label>
+                    <input type="hidden" id="new-live-color" value="#e53935">
+                    <div class="color-preset-grid" id="live-color-presets">
+                        <button type="button" class="color-swatch selected" data-color="#e53935" style="background-color: #e53935;" aria-label="赤"></button>
+                        <button type="button" class="color-swatch" data-color="#d81b60" style="background-color: #d81b60;" aria-label="ピンク"></button>
+                        <button type="button" class="color-swatch" data-color="#8e24aa" style="background-color: #8e24aa;" aria-label="紫"></button>
+                        <button type="button" class="color-swatch" data-color="#1e88e5" style="background-color: #1e88e5;" aria-label="青"></button>
+                        <button type="button" class="color-swatch" data-color="#00897b" style="background-color: #00897b;" aria-label="青緑"></button>
+                        <button type="button" class="color-swatch" data-color="#43a047" style="background-color: #43a047;" aria-label="緑"></button>
+                        <button type="button" class="color-swatch" data-color="#fb8c00" style="background-color: #fb8c00;" aria-label="オレンジ"></button>
+                        <button type="button" class="color-swatch" data-color="#546e7a" style="background-color: #546e7a;" aria-label="グレー"></button>
+                    </div>
+                </div>
                 <div class="form-group"><label>開催日 (例: 9/9(水))</label><input type="text" id="new-live-date" required></div>
                 <div class="form-group"><label>場所</label><input type="text" id="new-live-location" required></div>
                 <div class="form-group"><label>募集締め切り (日付)</label><input type="date" id="new-live-deadline" required></div>
@@ -216,6 +262,8 @@
 
         setupHeader('ライブ管理パネル', 'dict-back');
 
+        const DEFAULT_LIVE_COLOR = '#e53935';
+
         let currentLiveId = "";
         let currentLiveState = {}; 
         let entriesData = []; 
@@ -225,6 +273,25 @@
         
         let currentUserId = "不明な管理者";
         let isEditMode = false; 
+
+        function selectLiveColor(colorHex) {
+            const targetColor = colorHex || DEFAULT_LIVE_COLOR;
+            document.getElementById('new-live-color').value = targetColor;
+            const swatches = document.querySelectorAll('#live-color-presets .color-swatch');
+            let matched = false;
+            swatches.forEach(btn => {
+                if (btn.dataset.color.toLowerCase() === targetColor.toLowerCase()) {
+                    btn.classList.add('selected');
+                    matched = true;
+                } else {
+                    btn.classList.remove('selected');
+                }
+            });
+            if (!matched && swatches.length > 0) {
+                swatches[0].classList.add('selected');
+                document.getElementById('new-live-color').value = swatches[0].dataset.color;
+            }
+        }
 
         window.onload = function() {
             const btnOpenDict = document.getElementById('btn-open-dict');
@@ -236,6 +303,12 @@
                     document.getElementById('dict-modal').style.display = 'flex';
                 };
             }
+
+            document.querySelectorAll('#live-color-presets .color-swatch').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    selectLiveColor(btn.dataset.color);
+                });
+            });
 
             onAuthStateChanged(auth, (user) => {
                 if (user) {
@@ -271,6 +344,7 @@
                 document.getElementById('modal-sub-desc').textContent = '作成と同時に、トップページに募集開始のお知らせを自動生成します。';
                 document.getElementById('btn-execute-create').textContent = '作成して告知する';
                 document.getElementById('create-live-form').reset();
+                selectLiveColor(DEFAULT_LIVE_COLOR);
                 document.getElementById('create-live-modal').style.display = 'flex';
             };
 
@@ -289,6 +363,7 @@
                     document.getElementById('new-live-location').value = data.location || '';
                     document.getElementById('new-live-deadline').value = data.deadline || '';
                     document.getElementById('new-live-conditions').value = data.conditions || '';
+                    selectLiveColor(data.color || DEFAULT_LIVE_COLOR);
                 }
                 document.getElementById('create-live-modal').style.display = 'flex';
             };
@@ -309,6 +384,7 @@
             btnExecute.textContent = isEditMode ? '保存中...' : '作成中...';
             
             const name = document.getElementById('new-live-name').value.trim();
+            const color = document.getElementById('new-live-color').value || DEFAULT_LIVE_COLOR;
             const dateStr = document.getElementById('new-live-date').value.trim();
             const location = document.getElementById('new-live-location').value.trim();
             const deadline = document.getElementById('new-live-deadline').value;
@@ -321,7 +397,7 @@
                     const oldName = oldSnap.exists() ? oldSnap.data().name : "";
 
                     await updateDoc(liveRef, {
-                        name: name, eventDate: dateStr, location: location, deadline: deadline, conditions: conditions, updatedAt: serverTimestamp()
+                        name: name, color: color, eventDate: dateStr, location: location, deadline: deadline, conditions: conditions, updatedAt: serverTimestamp()
                     });
 
                     const annSnap = await getDocs(collection(db, "announcements"));
@@ -353,7 +429,7 @@
 
                 } else {
                     const liveData = {
-                        name: name, eventDate: dateStr, location: location, deadline: deadline, conditions: conditions,
+                        name: name, color: color, eventDate: dateStr, location: location, deadline: deadline, conditions: conditions,
                         isActive: true, isEntryOpen: true, isResultOpen: false, createdAt: serverTimestamp() 
                     };
                     const docRef = await addDoc(collection(db, "lives"), liveData);
@@ -373,6 +449,7 @@
 
                     document.getElementById('create-live-modal').style.display = 'none';
                     document.getElementById('create-live-form').reset();
+                    selectLiveColor(DEFAULT_LIVE_COLOR);
                     customAlert("ライブを作成し、募集の告知を自動送信しました！");
                     
                     await init();
