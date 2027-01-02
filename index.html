@@ -603,10 +603,11 @@
                         cell.classList.add('today-col');
                     }
 
-                    const isAdminDisabled = dbDisabledSlots.some(s => s.date === targetDate && s.period === pIndex && s.blocked === true);
-                    if (isAdminDisabled) {
+                    const disabledSlot = dbDisabledSlots.find(s => s.date === targetDate && s.period === pIndex && s.blocked === true);
+                    if (disabledSlot) {
                         cell.classList.add('admin-disabled');
-                        cell.textContent = '予約不可';
+                        const customLabel = (disabledSlot.label && disabledSlot.label.trim() !== '') ? disabledSlot.label.trim() : '予約不可';
+                        cell.textContent = customLabel;
                         grid.appendChild(cell);
                         return;
                     }
