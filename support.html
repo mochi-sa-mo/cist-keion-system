@@ -3,275 +3,430 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>サポート・お問い合わせ - 部室予約システム</title>
+    <title>サポート・資料 - 部室予約システム</title>
     <style>
         body.modal-open { overflow: hidden; }
         body { font-family: 'Helvetica Neue', Arial, sans-serif; background-color: #f5f7fa; margin: 0; padding: 20px; color: #333; }
 
-        
-        /* ヘッダーのCSSは Component.js に移動したため削除しました */
-        
-        .container { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); max-width: 600px; margin: 0 auto 20px; }
-        
-        .btn { padding: 12px 16px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 1em; transition: 0.2s; text-align: center; display: inline-block; box-sizing: border-box; }
-        .btn-submit { background-color: #4A90E2; color: white; width: 100%; margin-top: 10px; }
-        .btn-submit:hover { background-color: #357abd; }
-        .btn-submit:disabled { background-color: #ccc; cursor: not-allowed; }
-        .btn-manual { background-color: #4caf50; color: white; width: 100%; margin-bottom: 10px; text-decoration: none; }
-        .btn-manual:hover { background-color: #388e3c; }
+        .container { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); max-width: 650px; margin: 0 auto 20px; }
 
-        .section-title { margin-top: 0; font-size: 1.2em; border-left: 5px solid #4A90E2; padding-left: 8px; margin-bottom: 15px;}
-        
-        .form-group { margin-bottom: 20px; }
-        .form-group label { display: block; margin-bottom: 8px; font-weight: bold; font-size: 0.9em; }
-        select, input[type="text"], textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-size: 1em; font-family: inherit; }
-        textarea { resize: vertical; min-height: 120px; }
-        /* 読み取り専用（ID部分）のスタイル */
-        input[readonly] { background-color: #e8f4f8; color: #555; border: 1px solid #b3d4fc; cursor: not-allowed; }
-        
+        .btn { padding: 10px 16px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 0.95em; transition: 0.2s; text-align: center; display: inline-block; box-sizing: border-box; }
+        .btn:disabled { background-color: #ccc; cursor: not-allowed; }
+        .btn-primary { background-color: #4A90E2; color: white; }
+        .btn-primary:hover { background-color: #357abd; }
+        .btn-manual { background-color: #4caf50; color: white; width: 100%; margin-bottom: 10px; text-decoration: none; padding: 12px 16px; font-size: 1em; }
+        .btn-manual:hover { background-color: #388e3c; }
+        .btn-cancel { background-color: #999; color: white; }
+        .btn-cancel:hover { background-color: #888; }
+        .btn-warning { background-color: #ff9800; color: white; }
+        .btn-warning:hover { background-color: #e68a00; }
+        .btn-danger { background-color: #d0021b; color: white; }
+        .btn-danger:hover { background-color: #a00215; }
+
         /* マニュアルへの誘導カード */
         .manual-card { background: #e8f5e9; border: 1px solid #81c784; padding: 15px; border-radius: 8px; margin-bottom: 30px; text-align: center; }
-        .manual-card p { font-size: 0.9em; color: #2e7d32; margin-top: 0; margin-bottom: 15px; line-height: 1.5;}
+        .manual-card p { font-size: 0.9em; color: #2e7d32; margin-top: 0; margin-bottom: 15px; line-height: 1.5; }
 
-        /* ▼ カスタムモーダルのスタイル ▼ */
+        /* 共有資料セクション */
+        .section-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 15px; }
+        .section-title { margin: 0; font-size: 1.2em; border-left: 5px solid #4A90E2; padding-left: 8px; }
+
+        .category-block { margin-bottom: 22px; }
+        .category-title { font-size: 0.95em; font-weight: bold; color: #555; background: #f0f4f8; padding: 6px 10px; border-radius: 4px; margin-bottom: 10px; }
+
+        .file-list { display: flex; flex-direction: column; gap: 10px; }
+        .file-card {
+            display: flex; justify-content: space-between; align-items: center; gap: 12px;
+            border: 1px solid #e0e0e0; border-radius: 8px; padding: 12px 14px; background: #fff;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .file-card:hover { border-color: #4A90E2; box-shadow: 0 2px 8px rgba(74, 144, 226, 0.12); }
+
+        .file-link-area { display: flex; align-items: flex-start; gap: 10px; text-decoration: none; color: inherit; flex: 1; min-width: 0; }
+        .file-badge {
+            flex-shrink: 0; font-size: 0.72em; font-weight: bold; color: #fff;
+            padding: 4px 8px; border-radius: 4px; min-width: 48px; text-align: center; margin-top: 2px;
+        }
+        .badge-pdf { background-color: #e53935; }
+        .badge-excel { background-color: #2e7d32; }
+        .badge-word { background-color: #1565c0; }
+        .badge-ppt { background-color: #ef6c00; }
+        .badge-other { background-color: #607d8b; }
+
+        .file-info { min-width: 0; flex: 1; }
+        .file-name { font-weight: bold; font-size: 1em; color: #222; word-break: break-word; }
+        .file-desc { font-size: 0.82em; color: #666; margin-top: 3px; line-height: 1.4; white-space: pre-wrap; word-break: break-word; }
+
+        .file-admin-ops { display: flex; gap: 6px; flex-shrink: 0; }
+        .file-admin-ops .btn { padding: 5px 9px; font-size: 0.8em; }
+
+        .empty-msg { text-align: center; color: #888; font-size: 0.9em; padding: 20px 10px; background: #fafafa; border-radius: 6px; border: 1px dashed #ddd; }
+
+        /* フォーム・モーダル */
+        .form-group { margin-bottom: 14px; text-align: left; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: bold; font-size: 0.9em; }
+        .form-group select, .form-group input[type="text"], .form-group input[type="url"], .form-group textarea {
+            width: 100%; padding: 9px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-size: 0.95em; font-family: inherit;
+        }
+        .form-group textarea { resize: vertical; min-height: 70px; }
+
         .modal {
-            display: none;
-            position: fixed;
-            top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0,0,0,0.5);
-            justify-content: center;
-            align-items: center;
-            z-index: 1000;
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 1000;
         }
         .modal-content {
-            background: #fff;
-            padding: 20px;
-            border-radius: 8px;
-            width: 320px;
-            max-width: 90%;
-            text-align: center;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
-            animation: fadeIn 0.2s ease-out;
-            border-top: 5px solid #4A90E2;
+            background: #fff; padding: 20px; border-radius: 8px; width: 420px; max-width: 92%;
+            max-height: 90vh; overflow-y: auto; box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            animation: fadeIn 0.2s ease-out; border-top: 5px solid #4A90E2; box-sizing: border-box;
         }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
 
-        .confirm-actions { display: flex; gap: 10px; margin-top: 20px; }
-        .confirm-actions .btn { flex: 1; padding: 12px; }
-        .btn-modal-cancel { background-color: #999; color: white; }
-        .btn-modal-cancel:hover { background-color: #888; }
-        .btn-modal-confirm { background-color: #4A90E2; color: white; }
-        .btn-modal-confirm:hover { background-color: #357abd; }
+        .confirm-actions { display: flex; gap: 10px; margin-top: 18px; }
+        .confirm-actions .btn { flex: 1; padding: 11px; }
+
+        @media (max-width: 520px) {
+            body { padding: 12px; }
+            .file-card { flex-direction: column; align-items: stretch; }
+            .file-admin-ops { justify-content: flex-end; }
+        }
     </style>
 </head>
 <body>
-
-    <!-- ヘッダー部分は Component.js で生成するため削除しました -->
 
     <div class="container">
         <!-- マニュアルへのリンクエリア -->
         <div class="manual-card">
             <h2 style="margin-top: 0; color: #2e7d32; font-size: 1.2em;">まずは使い方を確認</h2>
-            <p>システムの詳しい使い方や、よくある質問はマニュアルにまとめています。<br>お問い合わせの前に一度ご確認ください。</p>
-            <!-- ▼ 変更：hrefを空にし、idを付与。JSでURLをセットします -->
-            <a href="#" target="_blank" class="btn btn-manual" id="manual-link">読込中...</a>
+            <p>システムの詳しい使い方や、よくある質問はマニュアルにまとめています。</p>
+            <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-manual" id="manual-link">読込中...</a>
         </div>
 
-        <h2 class="section-title">管理者へのお問い合わせ</h2>
-        <p style="font-size: 0.85em; color: #666; line-height: 1.5; margin-bottom: 20px;">
-            マニュアルを見ても解決しない場合や、システムの不具合を見つけた場合はこちらからご連絡ください。<br>
-            ※システム上からの返信機能はありません。確認次第、必要に応じて個別にご連絡します。
+        <!-- 共有資料・テンプレートエリア -->
+        <div class="section-header">
+            <h2 class="section-title">📂 共有資料・テンプレート</h2>
+            <button type="button" class="btn btn-primary" id="btn-open-add-file" style="display: none; padding: 7px 12px; font-size: 0.85em;">＋ 資料を追加</button>
+        </div>
+        <p style="font-size: 0.85em; color: #666; line-height: 1.5; margin-top: 0; margin-bottom: 16px;">
+            セッティングシートのひな形や部室の利用案内など、各種資料を確認・ダウンロードできます。
         </p>
 
-        <form id="inquiry-form">
-            <div class="form-group">
-                <label>あなたの学籍番号（送信元ID）</label>
-                <input type="text" id="user-id" readonly value="読込中...">
-            </div>
-
-            <div class="form-group">
-                <label for="category">お問い合わせの件名 <span style="color:#d0021b;">*</span></label>
-                <select id="category" required>
-                    <option value="">選択してください</option>
-                    <option value="部室予約について">部室予約について</option>
-                    <option value="バンド登録について">バンド登録について</option>
-                    <option value="ライブエントリーについて">ライブエントリーについて</option>
-                    <option value="打ち上げ回答について">打ち上げ回答について</option>
-                    <option value="その他・バグ報告など">その他・バグ報告など</option>
-                </select>
-            </div>
-
-            <div class="form-group">
-                <label for="message">お問い合わせ内容・概要 <span style="color:#d0021b;">*</span></label>
-                <textarea id="message" required placeholder="具体的な状況や、お困りの内容を詳しく記入してください。"></textarea>
-            </div>
-
-            <button type="submit" class="btn btn-submit" id="btn-submit" disabled>確認画面へ進む</button>
-        </form>
-    </div>
-
-    <!-- ▼ カスタム確認モーダル ▼ -->
-    <div class="modal" id="confirm-modal">
-        <div class="modal-content" style="border-top-color: #4A90E2;">
-            <h3 style="margin-top: 0; margin-bottom: 15px; font-size: 1.1em; border-bottom: 1px solid #ccc; padding-bottom: 5px;">送信内容の確認</h3>
-            <div id="confirm-modal-details" style="font-size: 0.95em; line-height: 1.6; text-align: left; background: #f9f9f9; padding: 10px; border-radius: 4px; border: 1px solid #ddd; max-height: 50vh; overflow-y: auto;"></div>
-            <div class="confirm-actions">
-                <button type="button" class="btn btn-modal-cancel" id="btn-confirm-cancel">修正する</button>
-                <button type="button" class="btn btn-modal-confirm" id="btn-confirm-execute">送信する</button>
-            </div>
+        <div id="shared-files-container">
+            <div class="empty-msg">読み込み中...</div>
         </div>
     </div>
 
-    <!-- ▼ カスタムアラートモーダル ▼ -->
-    <div class="modal" id="alert-modal">
-        <div class="modal-content" id="alert-modal-content">
-            <p id="alert-modal-message" style="color: #333; line-height: 1.5; font-weight: bold; margin: 15px 0; font-size: 1em;"></p>
-            <button class="btn" id="btn-alert-ok" style="width: 100%;">OK</button>
+    <!-- 資料追加・編集モーダル（管理者用） -->
+    <div class="modal" id="file-form-modal">
+        <div class="modal-content">
+            <h3 id="file-modal-title" style="margin-top: 0; border-bottom: 2px solid #4A90E2; padding-bottom: 6px; text-align: center;">資料を追加</h3>
+            <form id="file-form">
+                <div class="form-group">
+                    <label for="file-title">資料名 <span style="color:#d0021b;">*</span></label>
+                    <input type="text" id="file-title" placeholder="例: セッティングシート（ひな形）" required>
+                </div>
+                <div class="form-group">
+                    <label for="file-category">カテゴリ <span style="color:#d0021b;">*</span></label>
+                    <select id="file-category" required>
+                        <option value="ライブ関連">ライブ関連</option>
+                        <option value="部室関連">部室関連</option>
+                        <option value="その他">その他</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="file-type">ファイル形式 <span style="color:#d0021b;">*</span></label>
+                    <select id="file-type" required>
+                        <option value="PDF">PDF</option>
+                        <option value="Excel">Excel</option>
+                        <option value="Word">Word</option>
+                        <option value="PowerPoint">PowerPoint</option>
+                        <option value="その他">その他</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="file-url">Google Drive 共有URL <span style="color:#d0021b;">*</span></label>
+                    <input type="url" id="file-url" placeholder="https://drive.google.com/..." required>
+                </div>
+                <div class="form-group">
+                    <label for="file-desc">補足説明（任意）</label>
+                    <textarea id="file-desc" placeholder="例: ライブ出演バンドはダウンロードして提出してください"></textarea>
+                </div>
+                <div class="confirm-actions">
+                    <button type="button" class="btn btn-cancel" id="btn-file-cancel">キャンセル</button>
+                    <button type="submit" class="btn btn-primary" id="btn-file-save">保存する</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 削除確認モーダル -->
+    <div class="modal" id="delete-modal">
+        <div class="modal-content" style="width: 340px; text-align: center; border-top-color: #d0021b;">
+            <h3 style="margin-top: 0; color: #d0021b;">資料の削除</h3>
+            <p id="delete-modal-msg" style="font-size: 0.92em; color: #444; line-height: 1.5; margin: 14px 0;"></p>
+            <div class="confirm-actions">
+                <button type="button" class="btn btn-cancel" id="btn-delete-cancel">やめる</button>
+                <button type="button" class="btn btn-danger" id="btn-delete-execute">削除する</button>
+            </div>
         </div>
     </div>
 
     <script type="module">
         import { db, auth } from "./firebase.js";
         import { setupHeader } from "./Component.js";
-        import { collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+        import { collection, onSnapshot, addDoc, doc, updateDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
         import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
 
         setupHeader('サポート窓口', 'back');
 
-        let currentUserId = "";
-        let pendingInquiry = null;
+        const userRole = localStorage.getItem('userRole');
+        // 将来的に通常adminにも開放する場合は、この配列に 'admin' を追加するだけ
+        const canManageFiles = ['sysadmin', 'adminadmin'].includes(userRole);
 
-        // ▼ 追加：ユーザーの権限に応じてURLをセットする関数
+        const CATEGORY_ORDER = ['ライブ関連', '部室関連', 'その他'];
+        let sharedFiles = [];
+        let editingFileId = null;
+        let deletingFileId = null;
+
+        function escapeHTML(str) {
+            return String(str || '').replace(/[&<>'"]/g,
+                tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
+            );
+        }
+
+        function getBadgeInfo(fileType) {
+            switch (fileType) {
+                case 'PDF': return { label: 'PDF', cls: 'badge-pdf' };
+                case 'Excel': return { label: 'Excel', cls: 'badge-excel' };
+                case 'Word': return { label: 'Word', cls: 'badge-word' };
+                case 'PowerPoint': return { label: 'PPT', cls: 'badge-ppt' };
+                default: return { label: '資料', cls: 'badge-other' };
+            }
+        }
+
         function loadManualLink() {
             const manualBtn = document.getElementById('manual-link');
-            const userRole = localStorage.getItem('userRole'); // ログイン時に保存されている権限を取得
+            const userManualUrl = "https://app.notion.com/p/user-3c15a75a648b80a68dcaee069b5e77f7?source=copy_link";
+            const adminManualUrl = "https://app.notion.com/p/admin-3c75a75a648b804bbd74d87d0653d841?source=copy_link";
 
-            // ==========================================
-            // ▼ ここでマニュアルのURLを設定します ▼
-            // ==========================================
-            const userManualUrl = "https://app.notion.com/p/user-3c15a75a648b80a68dcaee069b5e77f7?source=copy_link"; // 一般部員用
-            const adminManualUrl = "https://app.notion.com/p/admin-3c75a75a648b804bbd74d87d0653d841?source=copy_link"; // admin用
-            // ==========================================
-
-            if (userRole === 'admin' || userRole === 'sysadmin') {
-                // 管理者の場合
+            if (userRole === 'admin' || userRole === 'adminadmin' || userRole === 'sysadmin') {
                 manualBtn.href = adminManualUrl;
                 manualBtn.textContent = "管理者用説明書を開く ↗";
             } else {
-                // 一般部員の場合
                 manualBtn.href = userManualUrl;
                 manualBtn.textContent = "取扱説明書を開く";
             }
         }
 
+        function startSharedFilesSync() {
+            onSnapshot(collection(db, "sharedFiles"), (snapshot) => {
+                sharedFiles = [];
+                snapshot.forEach(d => {
+                    sharedFiles.push({ id: d.id, ...d.data() });
+                });
+                renderSharedFiles();
+            }, (error) => {
+                console.error("共有資料の取得エラー:", error);
+                document.getElementById('shared-files-container').innerHTML =
+                    '<div class="empty-msg">資料の読み込みに失敗しました。</div>';
+            });
+        }
+
+        function renderSharedFiles() {
+            const container = document.getElementById('shared-files-container');
+            container.innerHTML = '';
+
+            if (sharedFiles.length === 0) {
+                container.innerHTML = '<div class="empty-msg">現在公開されている資料はありません。</div>';
+                return;
+            }
+
+            // カテゴリごとにグループ化
+            const grouped = {};
+            sharedFiles.forEach(f => {
+                const cat = CATEGORY_ORDER.includes(f.category) ? f.category : 'その他';
+                if (!grouped[cat]) grouped[cat] = [];
+                grouped[cat].push(f);
+            });
+
+            CATEGORY_ORDER.forEach(cat => {
+                const list = grouped[cat];
+                if (!list || list.length === 0) return;
+
+                list.sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'ja'));
+
+                const block = document.createElement('div');
+                block.className = 'category-block';
+
+                const catTitle = document.createElement('div');
+                catTitle.className = 'category-title';
+                catTitle.textContent = cat;
+                block.appendChild(catTitle);
+
+                const listDiv = document.createElement('div');
+                listDiv.className = 'file-list';
+
+                list.forEach(file => {
+                    const badge = getBadgeInfo(file.fileType);
+                    const safeUrl = /^https?:\/\//i.test(file.url || '') ? file.url : '#';
+
+                    const card = document.createElement('div');
+                    card.className = 'file-card';
+
+                    const link = document.createElement('a');
+                    link.className = 'file-link-area';
+                    link.href = safeUrl;
+                    link.target = '_blank';
+                    link.rel = 'noopener noreferrer';
+                    link.innerHTML = `
+                        <span class="file-badge ${badge.cls}">${badge.label}</span>
+                        <div class="file-info">
+                            <div class="file-name">${escapeHTML(file.title)} ↗</div>
+                            ${file.description ? `<div class="file-desc">${escapeHTML(file.description)}</div>` : ''}
+                        </div>
+                    `;
+                    card.appendChild(link);
+
+                    if (canManageFiles) {
+                        const ops = document.createElement('div');
+                        ops.className = 'file-admin-ops';
+
+                        const editBtn = document.createElement('button');
+                        editBtn.type = 'button';
+                        editBtn.className = 'btn btn-warning';
+                        editBtn.textContent = '編集';
+                        editBtn.onclick = () => openEditFileModal(file);
+
+                        const delBtn = document.createElement('button');
+                        delBtn.type = 'button';
+                        delBtn.className = 'btn btn-danger';
+                        delBtn.textContent = '削除';
+                        delBtn.onclick = () => openDeleteModal(file);
+
+                        ops.appendChild(editBtn);
+                        ops.appendChild(delBtn);
+                        card.appendChild(ops);
+                    }
+
+                    listDiv.appendChild(card);
+                });
+
+                block.appendChild(listDiv);
+                container.appendChild(block);
+            });
+        }
+
+        function openAddFileModal() {
+            editingFileId = null;
+            document.getElementById('file-form').reset();
+            document.getElementById('file-modal-title').textContent = '資料を追加';
+            document.getElementById('btn-file-save').textContent = '追加する';
+            document.getElementById('file-form-modal').style.display = 'flex';
+            document.body.classList.add('modal-open');
+        }
+
+        function openEditFileModal(file) {
+            editingFileId = file.id;
+            document.getElementById('file-title').value = file.title || '';
+            document.getElementById('file-category').value = CATEGORY_ORDER.includes(file.category) ? file.category : 'その他';
+            document.getElementById('file-type').value = file.fileType || 'PDF';
+            document.getElementById('file-url').value = file.url || '';
+            document.getElementById('file-desc').value = file.description || '';
+            document.getElementById('file-modal-title').textContent = '資料を編集';
+            document.getElementById('btn-file-save').textContent = '変更を保存';
+            document.getElementById('file-form-modal').style.display = 'flex';
+            document.body.classList.add('modal-open');
+        }
+
+        function closeFileModal() {
+            document.getElementById('file-form-modal').style.display = 'none';
+            document.body.classList.remove('modal-open');
+            editingFileId = null;
+        }
+
+        function openDeleteModal(file) {
+            deletingFileId = file.id;
+            document.getElementById('delete-modal-msg').innerHTML =
+                `「<strong>${escapeHTML(file.title)}</strong>」を一覧から削除しますか？<br><span style="font-size:0.85em; color:#777;">（※Google Drive 上のファイル自体は消えません）</span>`;
+            document.getElementById('delete-modal').style.display = 'flex';
+            document.body.classList.add('modal-open');
+        }
+
+        function closeDeleteModal() {
+            document.getElementById('delete-modal').style.display = 'none';
+            document.body.classList.remove('modal-open');
+            deletingFileId = null;
+        }
+
+        document.getElementById('btn-open-add-file').addEventListener('click', openAddFileModal);
+        document.getElementById('btn-file-cancel').addEventListener('click', closeFileModal);
+        document.getElementById('btn-delete-cancel').addEventListener('click', closeDeleteModal);
+
+        document.getElementById('file-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const title = document.getElementById('file-title').value.trim();
+            const category = document.getElementById('file-category').value;
+            const fileType = document.getElementById('file-type').value;
+            const url = document.getElementById('file-url').value.trim();
+            const description = document.getElementById('file-desc').value.trim();
+
+            if (!/^https?:\/\//i.test(url)) {
+                alert('URLは http:// または https:// から始まる形式で入力してください。');
+                return;
+            }
+
+            const saveBtn = document.getElementById('btn-file-save');
+            saveBtn.disabled = true;
+            saveBtn.textContent = '保存中...';
+
+            try {
+                if (editingFileId) {
+                    await updateDoc(doc(db, "sharedFiles", editingFileId), {
+                        title, category, fileType, url, description,
+                        updatedAt: serverTimestamp()
+                    });
+                } else {
+                    await addDoc(collection(db, "sharedFiles"), {
+                        title, category, fileType, url, description,
+                        createdAt: serverTimestamp(),
+                        updatedAt: serverTimestamp()
+                    });
+                }
+                closeFileModal();
+            } catch (error) {
+                console.error("資料保存エラー:", error);
+                alert("保存に失敗しました。権限または通信環境を確認してください。");
+            }
+            saveBtn.disabled = false;
+        });
+
+        document.getElementById('btn-delete-execute').addEventListener('click', async () => {
+            if (!deletingFileId) return;
+            const btn = document.getElementById('btn-delete-execute');
+            btn.disabled = true;
+            btn.textContent = '削除中...';
+
+            try {
+                await deleteDoc(doc(db, "sharedFiles", deletingFileId));
+                closeDeleteModal();
+            } catch (error) {
+                console.error("資料削除エラー:", error);
+                alert("削除に失敗しました。");
+            }
+            btn.disabled = false;
+            btn.textContent = '削除する';
+        });
+
         onAuthStateChanged(auth, (user) => {
             if (user) {
-                currentUserId = user.email.split('@')[0];
-                document.getElementById('user-id').value = currentUserId;
-                document.getElementById('btn-submit').disabled = false;
-                
-                // ▼ 追加：ログイン確認後にURLとテキストをセットする
                 loadManualLink();
+                if (canManageFiles) {
+                    document.getElementById('btn-open-add-file').style.display = 'inline-block';
+                }
+                startSharedFilesSync();
             } else {
                 alert("ログイン状態が確認できません。再度ログインしてください。");
                 window.location.href = "login.html";
             }
-        });
-
-        function customAlert(message, isError = false) {
-            document.getElementById('alert-modal-message').innerHTML = message;
-            const content = document.getElementById('alert-modal-content');
-            const btnOk = document.getElementById('btn-alert-ok');
-            if (isError) {
-                content.style.borderTopColor = '#d0021b';
-                btnOk.style.backgroundColor = '#d0021b';
-            } else {
-                content.style.borderTopColor = '#4caf50';
-                btnOk.style.backgroundColor = '#4caf50';
-            }
-            document.getElementById('alert-modal').style.display = 'flex';
-            document.body.classList.add('modal-open');
-        }
-
-        document.getElementById('btn-alert-ok').addEventListener('click', () => {
-            document.getElementById('alert-modal').style.display = 'none';
-            document.body.classList.remove('modal-open');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        });
-
-        document.getElementById('inquiry-form').addEventListener('submit', (e) => {
-            e.preventDefault();
-            const category = document.getElementById('category').value;
-            const message = document.getElementById('message').value.trim();
-
-            if (!category || !message) {
-                customAlert('件名と概要を両方入力してください。', true);
-                return;
-            }
-
-            pendingInquiry = { category, message };
-
-            let confirmHtml = `<div style="margin-bottom: 10px;"><strong>【件名】</strong><br>${category}</div>`;
-            confirmHtml += `<div><strong>【お問い合わせ内容】</strong><br>${message.replace(/\n/g, '<br>')}</div>`;
-            
-            document.getElementById('confirm-modal-details').innerHTML = confirmHtml;
-            document.getElementById('confirm-modal').style.display = 'flex';
-            document.body.classList.add('modal-open');
-        });
-
-        document.getElementById('btn-confirm-cancel').addEventListener('click', () => {
-            document.getElementById('confirm-modal').style.display = 'none';
-            document.body.classList.remove('modal-open');
-            pendingInquiry = null;
-        });
-
-        document.getElementById('btn-confirm-execute').addEventListener('click', async () => {
-            if (!pendingInquiry) return;
-
-            document.getElementById('confirm-modal').style.display = 'none';
-            document.body.classList.remove('modal-open');
-            
-            const btnSubmit = document.getElementById('btn-submit');
-            btnSubmit.disabled = true;
-            btnSubmit.textContent = '送信中...';
-
-            try {
-                await addDoc(collection(db, "inquiries"), {
-                    userId: currentUserId,
-                    category: pendingInquiry.category,
-                    message: pendingInquiry.message,
-                    status: 'unread',
-                    createdAt: serverTimestamp()
-                });
-
-                // Discordへの通知処理
-                const webhookUrl = 'https://discord.com/api/webhooks/1542443640616652830/lC9zzhf1JIx5HCb6sDLKeMAmkPhBt8mInNJ93qSb6w62j2vgVWij7f6ysl2-FCYnm3vB';
-                
-                const discordMessage = {
-                    content: `🔔 **新しいお問い合わせが届きました！**\n**【送信者】** ${currentUserId}\n**【件名】** ${pendingInquiry.category}\n**【内容】**\n${pendingInquiry.message}`
-                };
-
-                fetch(webhookUrl, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify(discordMessage)
-                }).catch(err => console.error("Discord通知エラー:", err));
-
-                document.getElementById('inquiry-form').reset();
-                document.getElementById('user-id').value = currentUserId;
-                
-                customAlert('【送信完了】<br>管理者へのお問い合わせを送信しました。');
-
-            } catch (error) {
-                console.error("送信エラー:", error);
-                customAlert('送信に失敗しました。通信環境を確認してください。', true);
-            }
-
-            btnSubmit.disabled = false;
-            btnSubmit.textContent = '確認画面へ進む';
-            pendingInquiry = null;
         });
     </script>
 </body>
