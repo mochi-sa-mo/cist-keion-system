@@ -4,7 +4,7 @@ import { signOut } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-aut
 import { collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
 
 /**
-- 共通のCSSをページに注入する（1回だけ実行される）
+ * 共通のCSSをページに注入する（1回だけ実行される）
  */
 function injectComponentStyles() {
     if (document.getElementById('component-styles')) return;
@@ -39,7 +39,7 @@ function injectComponentStyles() {
 }
 
 /**
-- 共通のログアウトモーダルを画面に準備する
+ * 共通のログアウトモーダルを画面に準備する
  */
 export function setupCommonModals() {
     injectComponentStyles();
@@ -81,7 +81,7 @@ export function setupCommonModals() {
 }
 
 /**
-- ログアウトモーダルを表示する関数
+ * ログアウトモーダルを表示する関数
  */
 export function showLogoutModal() {
     document.getElementById('common-logout-modal').style.display = 'flex';
@@ -89,9 +89,9 @@ export function showLogoutModal() {
 }
 
 /**
-- ページ上部にヘッダー（と必要なメニュー）を自動生成する
-- @param {string} title - 画面左上に表示するタイトル
-- @param {string} type - 'back' | 'dict-back' | 'hamburger'
+ * ページ上部にヘッダー（と必要なメニュー）を自動生成する
+ * @param {string} title - 画面左上に表示するタイトル
+ * @param {string} type - 'back' | 'dict-back' | 'hamburger'
  */
 export function setupHeader(title, type = 'back') {
     injectComponentStyles();
@@ -127,7 +127,6 @@ export function setupHeader(title, type = 'back') {
             menuItems = `
                 <li class="menu-category">管理者メニュー</li>
                 <li><a href="admin_live_manager.html" style="color: #333;">ライブ審査・管理</a></li>
-                <li><a href="admin_timetable.html" style="color: #333;">当日タイムテーブル管理</a></li>
                 <li><a href="admin_fee_collection.html" style="color: #333;">出演費集金状況管理</a></li>
                 <li><a href="admin_board.html" id="nav-admin-board-link" style="color: #333; display: flex; align-items: center;"><span>掲示板の審査・管理</span></a></li>
             `;
